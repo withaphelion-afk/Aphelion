@@ -1,0 +1,11 @@
+{
+  "fps": 60,
+  "theme": { "bg": "#0b0b12", "fg": "#ffffff", "accent": "#7c5cff" },
+  "scenes": [
+    { "type": "hook", "text": "Your brain deletes 90% of today", "duration": 2.5 },
+    { "type": "kinetic", "lines": ["Every night,", "while you sleep,", "it decides what stays."], "duration": 3.5 },
+    { "type": "stat", "value": 90, "suffix": "%", "label": "forgotten within a week", "duration": 3 },
+    { "type": "outro", "text": "Follow for more", "duration": 2 }
+  ],
+  "captions": []
+}
