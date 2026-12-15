@@ -5,13 +5,14 @@ import { renderMedia, selectComposition } from "@remotion/renderer";
 import { readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const [specPath, out] = process.argv.slice(2);
 if (!specPath || !out) { console.error("usage: node render.mjs spec.json out.mp4"); process.exit(1); }
 const inputProps = JSON.parse(readFileSync(specPath, "utf8"));
 const preview = !!process.env.PREVIEW; // fast check: 30fps, half resolution
 if (preview) inputProps.fps = 30;
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url)); // safe with spaces in the path
 const serveUrl = await bundle({ entryPoint: path.join(here, "src/index.ts"), publicDir: path.join(here, "public") });
 const browserExecutable = process.env.REMOTION_BROWSER || null;
 const composition = await selectComposition({ serveUrl, id: "Main", inputProps, browserExecutable });
