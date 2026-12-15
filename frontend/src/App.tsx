@@ -15,6 +15,9 @@ import { CurrentUserProvider } from './current-user'
 import { UndoProvider } from './undo'
 import BoltLogo from './components/BoltLogo'
 import Landing from './components/Landing'
+import ProductChooser from './components/ProductChooser'
+import Studio from './pages/Studio'
+import { getProduct, setProduct, type Product } from './product'
 import Compose from './pages/Compose'
 import Queue from './pages/Queue'
 import Analytics from './pages/Analytics'
@@ -311,6 +314,7 @@ function UserMenuWithClerk({ user }: { user: User }) {
 }
 
 export default function App() {
+  const [product, setProductState] = useState<Product | null>(getProduct)
   const queryClient = useQueryClient()
   const { data: user, isPending, isError, error } = useQuery({
     queryKey: ['me'],
@@ -405,7 +409,28 @@ export default function App() {
     return (
       <Routes>
         <Route path="/docs" element={<PublicShell><Docs /></PublicShell>} />
-        <Route path="*" element={<Landing />} />
+        <Route
+          path="*"
+          element={
+            product ? (
+              <>
+                <Landing />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProduct(null)
+                    setProductState(null)
+                  }}
+                  className="fixed top-4 left-4 z-40 text-[14px] text-mist-500 hover:text-mist-50"
+                >
+                  ← {product === 'studio' ? 'Aphelion Studio' : 'Aphelion'} · switch
+                </button>
+              </>
+            ) : (
+              <ProductChooser onPick={setProductState} />
+            )
+          }
+        />
       </Routes>
     )
   }
@@ -459,6 +484,7 @@ export default function App() {
     { to: '/compose', label: 'New post' },
     { to: '/queue', label: 'Queue' },
     { to: '/analytics', label: 'Analytics' },
+    { to: '/studio', label: 'Studio' },
   ]
 
   if (user.role === 'admin') {
@@ -575,7 +601,9 @@ function Shell({
               element={
                 <Navigate
                   to={
-                    user.linkedin_connected || user.is_guest || user.linkedin_app_configured
+                    getProduct() === 'studio'
+                      ? '/studio'
+                      : user.linkedin_connected || user.is_guest || user.linkedin_app_configured
                       ? '/compose'
                       : '/setup'
                   }
@@ -591,6 +619,7 @@ function Shell({
             <Route path="/schedule" element={<Navigate to="/compose" replace />} />
             <Route path="/assistant" element={<Navigate to="/compose" replace />} />
             <Route path="/queue" element={<Queue />} />
+            <Route path="/studio" element={<Studio />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/docs" element={<Docs />} />

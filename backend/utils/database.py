@@ -142,7 +142,7 @@ class Database:
             # metadata and silently creates NO tables - every query then fails
             # with "no such table". Imported here (not at module scope)
             # because the models import Base from this module.
-            from backend.models import analytics, audit, post, user  # noqa: F401
+            from backend.models import analytics, audit, post, studio, user  # noqa: F401
 
             # Create all tables
             Base.metadata.create_all(bind=self.engine)

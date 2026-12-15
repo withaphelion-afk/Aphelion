@@ -991,11 +991,98 @@ class NvidiaNimProvider(LLMProvider):
         }
 
 
+class ClaudeCliProvider(LLMProvider):
+    """Claude through the local Claude Code CLI (`claude -p`).
+
+    Uses the Claude plan you are logged in with - no API key, no separate
+    billing. Only works where the backend runs on a machine with `claude`
+    installed and logged in (your laptop), not on a hosted server.
+    """
+
+    TIMEOUT = 180
+
+    def is_configured(self) -> bool:
+        import shutil
+        return shutil.which("claude") is not None
+
+    def unavailable_reason(self) -> Optional[str]:
+        if self.is_configured():
+            return None
+        return ("LLM_PROVIDER=claude-cli needs the Claude Code CLI on this machine: "
+                "npm i -g @anthropic-ai/claude-code, then run `claude` once to log in.")
+
+    def _ask_json(self, system: str, prompt: str, error_cls) -> Any:
+        import re
+        import subprocess
+        if not self.is_configured():
+            raise error_cls(self.unavailable_reason(), status=503)
+        cmd = ["claude", "-p", f"{system}\n\n{prompt}\n\nReply with ONLY valid JSON, no prose, no code fences.",
+               "--output-format", "json"]
+        model = get_settings().claude_cli_model
+        if model:
+            cmd += ["--model", model]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=self.TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise error_cls("Claude took too long to answer. Try again.", status=504)
+        if r.returncode != 0:
+            logger.error(f"claude -p failed: {(r.stderr or r.stdout)[:300]}")
+            raise error_cls("The Claude CLI failed. Is it logged in? Run `claude` once.", status=502)
+        try:
+            text = json.loads(r.stdout).get("result", "")
+            m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+            text = (m.group(1) if m else text).strip()
+            return json.loads(text[text.find("{"):])
+        except (ValueError, AttributeError):
+            raise error_cls("Claude returned an unusable response.", status=502)
+
+    def suggest_captions(self, brief: str, thumbnail: Optional[Path] = None,
+                         duration_seconds: Optional[float] = None) -> List[dict]:
+        from backend.core.captions import CaptionError, CAPTION_SCHEMA, SYSTEM as CAPTION_SYSTEM
+        brief = (brief or "").strip()
+        if not brief:
+            raise CaptionError("Describe the reel in a sentence first.", status=400)
+        detail = f"Brief from the poster: {brief}"
+        if duration_seconds:
+            detail += f"\n\nThe reel is {duration_seconds:.0f} seconds long."
+        detail += f"\n\nJSON schema to follow: {json.dumps(CAPTION_SCHEMA)}"
+        data = self._ask_json(CAPTION_SYSTEM, detail, CaptionError)
+        cleaned = [{"angle": str(c.get("angle", "")).strip(), "text": str(c.get("text", "")).strip()}
+                   for c in (data.get("captions") or []) if isinstance(c, dict) and str(c.get("text", "")).strip()]
+        if not cleaned:
+            raise CaptionError("Caption generation returned nothing usable.")
+        return cleaned[:3]
+
+    def run_composer_turn(self, messages: List[dict], draft: Optional[dict], reels: List[dict],
+                          tz_name: str, thumbnail: Optional[Path] = None) -> dict:
+        """Single round: the model returns its reply plus the tool calls it wants; we apply them."""
+        from backend.core.composer import (ComposerError, SYSTEM as COMPOSER_SYSTEM, TOOLS,
+                                           empty_draft, _context_block, _apply_tool)
+        if not messages:
+            raise ComposerError("Nothing to respond to.", status=400)
+        draft = dict(draft or empty_draft())
+        reel_names = [r.get("filename") for r in reels if r.get("filename")]
+        convo = "\n\n".join(f"{(m.get('role') or 'user').upper()}: {m.get('content') or ''}" for m in messages)
+        prompt = (f"{_context_block(reels, tz_name)}\n\nCurrent draft: {json.dumps(draft)}\n\n"
+                  f"Tools you may call (name, description, input schema): {json.dumps(TOOLS)}\n\n"
+                  f"Conversation so far:\n{convo}\n\n"
+                  'Respond as {"reply": "what you say to the user", "tool_calls": [{"name": "...", "input": {...}}]}')
+        data = self._ask_json(COMPOSER_SYSTEM, prompt, ComposerError)
+        notes = []
+        for call in data.get("tool_calls") or []:
+            if isinstance(call, dict) and call.get("name"):
+                notes.append(_apply_tool(call["name"], call.get("input") or {}, draft, reel_names, tz_name))
+        return {"reply": str(data.get("reply") or "").strip(), "draft": draft,
+                "ready": bool(draft["reel_filename"] and draft["caption"] and draft["when"]), "actions": notes}
+
+
 def get_provider() -> LLMProvider:
     """Get the configured LLM provider instance."""
     settings = get_settings()
     provider_name = (settings.llm_provider or "claude").lower().strip()
 
+    if provider_name in ("claude-cli", "claude_cli", "claudecli"):
+        return ClaudeCliProvider()
     if provider_name == "nvidia":
         return NvidiaNimProvider()
     elif provider_name == "gemini":

@@ -1,0 +1,84 @@
+{
+ "fps": 60,
+ "transition": 14,
+ "theme": {
+  "bg": "#07060f",
+  "bg2": "#160b2e",
+  "fg": "#ffffff",
+  "accent": "#b6ff3b",
+  "accent2": "#7c5cff"
+ },
+ "scenes": [
+  {
+   "type": "hook",
+   "text": "Your brain *deletes* 90% of today",
+   "duration": 2.6,
+   "say": "Your brain deletes ninety percent of today."
+  },
+  {
+   "type": "kinetic",
+   "lines": [
+    "Every night,",
+    "while you *sleep*,",
+    "it decides what *stays*."
+   ],
+   "duration": 3.2,
+   "say": "Every night, while you sleep, it quietly decides what stays and what goes."
+  },
+  {
+   "type": "stat",
+   "value": 90,
+   "suffix": "%",
+   "label": "of new info is *gone* within a week",
+   "duration": 3,
+   "say": "Within one week, about ninety percent of new information is simply gone."
+  },
+  {
+   "type": "compare",
+   "left": {
+    "title": "Cramming",
+    "points": [
+     "Fast",
+     "Forgotten by Friday"
+    ]
+   },
+   "right": {
+    "title": "Spacing",
+    "points": [
+     "Slower",
+     "Stays for years"
+    ]
+   },
+   "duration": 3.4,
+   "say": "Cramming feels fast, but it's forgotten by Friday. Spacing it out feels slower, but it sticks for years."
+  },
+  {
+   "type": "list",
+   "title": "Keep it with *3 tricks*",
+   "items": [
+    "Review after *1 day*",
+    "Teach it to someone",
+    "*Sleep* on it"
+   ],
+   "duration": 4,
+   "say": "So here are three tricks to keep it. And the third one is the easiest."
+  },
+  {
+   "type": "bigword",
+   "word": "Sleep",
+   "sub": "is when memories get *saved*",
+   "duration": 2.2,
+   "say": "Sleep."
+  },
+  {
+   "type": "outro",
+   "text": "Your brain isn't broken. It's *editing*.",
+   "cta": "Follow for part 2",
+   "duration": 2.6,
+   "say": "Your brain isn't broken. It's editing. Follow for part two."
+  }
+ ],
+ "captions": [],
+ "title": "Your brain deletes 90% of today",
+ "caption": "Your brain is editing you every night \ud83e\udde0 #memory #brain #learning #sleep"
+}

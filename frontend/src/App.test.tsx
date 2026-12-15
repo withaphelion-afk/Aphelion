@@ -38,7 +38,18 @@ beforeEach(() => {
 })
 
 describe('App routing and auth gate', () => {
+  it('shows the product chooser before sign-in when none is picked', async () => {
+    localStorage.removeItem('aphelion.product')
+    mockFetchResponses({ '/api/me': { status: 401, body: { error: 'Unauthorized' } } })
+    renderWithQuery(<MemoryRouter><App /></MemoryRouter>, { router: false })
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Where do you want to go?')
+    })
+    expect(screen.getByText('Aphelion Studio')).toBeInTheDocument()
+  })
+
   it('shows login gate on 401', async () => {
+    localStorage.setItem('aphelion.product', 'publisher')
     mockFetchResponses({
       '/api/me': { status: 401, body: { error: 'Unauthorized' } },
     })

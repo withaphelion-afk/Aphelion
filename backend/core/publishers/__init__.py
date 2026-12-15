@@ -11,6 +11,7 @@ from typing import Optional
 from backend.core.publishers.base import Publisher, PublishResult
 from backend.core.publishers.instagram import InstagramPublisher
 from backend.core.publishers.linkedin import LinkedInPublisher
+from backend.core.publishers.youtube import YouTubePublisher
 from backend.models.user import User
 from backend.utils.config import get_settings
 
@@ -19,11 +20,12 @@ __all__ = [
     "PublishResult",
     "InstagramPublisher",
     "LinkedInPublisher",
+    "YouTubePublisher",
     "get_publisher",
     "SUPPORTED_PLATFORMS",
 ]
 
-SUPPORTED_PLATFORMS = ("linkedin", "instagram")
+SUPPORTED_PLATFORMS = ("linkedin", "instagram", "youtube")
 
 
 class UnknownPlatformError(ValueError):
@@ -49,6 +51,10 @@ def get_publisher(user: Optional[User], platform: str) -> Publisher:
 
     if key == "instagram":
         return InstagramPublisher()
+
+    if key == "youtube":
+        # Single channel, configured on the server (YOUTUBE_* settings).
+        return YouTubePublisher.from_settings()
 
     raise UnknownPlatformError(
         f"No publisher for platform '{platform}'. "
