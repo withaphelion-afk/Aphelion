@@ -1,8 +1,6 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-15 (v2)._ Kept in sync per `CLAUDE.md`.
-
-_Previous header: Read this first when picking the project back up._
+_Last updated: 2026-12-15 (v2). Read this first when picking the project back up. Kept in sync per `CLAUDE.md`._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
