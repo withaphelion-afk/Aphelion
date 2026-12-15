@@ -214,6 +214,7 @@ def create_app():
     from backend.api.guest_routes import guest_bp
     from backend.api.console_routes import console_bp
     from backend.api.integrations_routes import integrations_bp
+    from backend.api.studio_routes import studio_bp
     app.register_blueprint(api_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(linkedin_bp)  # LinkedIn OAuth & credentials
@@ -228,6 +229,7 @@ def create_app():
     app.register_blueprint(guest_bp)
     app.register_blueprint(console_bp)
     app.register_blueprint(integrations_bp)
+    app.register_blueprint(studio_bp)  # Aphelion Studio: topics, renders, approvals
 
     # Health check endpoint
     @app.route("/health", methods=["GET"])

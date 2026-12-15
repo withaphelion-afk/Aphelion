@@ -22,6 +22,9 @@ Scene types (JSON shapes):
 - {"type":"bigword","word":"ONE","sub":"...","say":"..."}
 - {"type":"outro","text":"...","cta":"...","say":"..."}
 
+Producer notes for THIS video (highest priority — apply them):
+{{feedback}}
+
 Playbook (lessons from past videos — follow them):
 {{playbook}}
 

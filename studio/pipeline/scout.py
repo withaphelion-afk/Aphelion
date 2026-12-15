@@ -80,6 +80,7 @@ def main():
     ap.add_argument("--niche", default="mind-blowing science, psychology, history, tech and space facts")
     ap.add_argument("--top", type=int, default=6)
     ap.add_argument("--raw", action="store_true", help="only collect, don't rank")
+    ap.add_argument("--push", action="store_true", help="send ranked topics to Aphelion for approval")
     a = ap.parse_args()
     items = collect(a.geo)
     print(f"collected {len(items)} signals")
@@ -93,6 +94,10 @@ def main():
     for i, t in enumerate(ranked.get("topics", []), 1):
         print(f"{i}. [{t.get('score')}] {t.get('topic')} — {t.get('hook')}")
     print(out)
+    if a.push:
+        from . import aphelion
+        made = aphelion.post("/api/studio/topics", {"topics": ranked.get("topics", [])})["created"]
+        print(f"→ {len(made)} new topics waiting for approval in Aphelion /studio")
 
 
 if __name__ == "__main__":

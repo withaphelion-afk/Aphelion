@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     db_echo: bool = Field(default=False, alias="DB_ECHO")
 
     # ============ LLM API SETTINGS ============
-    # Supported providers: "claude" (Anthropic), "gemini" (Google), "nvidia" (NVIDIA NIM)
+    # Supported providers: "claude" (Anthropic), "gemini" (Google), "nvidia" (NVIDIA NIM),
+    # "claude-cli" (local Claude Code CLI on your Claude plan - no API key)
     llm_provider: str = Field(default="nvidia", alias="LLM_PROVIDER")
 
     # Claude (Anthropic) settings
@@ -66,6 +67,21 @@ class Settings(BaseSettings):
     # LinkedIn-Version header, YYYYMM. Versions sunset on a rolling schedule,
     # so this is configurable rather than hardcoded at a call site.
     linkedin_api_version: str = Field(default="202607", alias="LINKEDIN_API_VERSION")
+
+    # ============ STUDIO + YOUTUBE ============
+    # Aphelion Studio (studio/) talks to this backend with API_ACCESS_KEY.
+    # Machine calls have no user, so studio content is owned by this user id
+    # (default: the first admin).
+    studio_owner_user_id: Optional[int] = Field(default=None, alias="STUDIO_OWNER_USER_ID")
+    # Single-channel YouTube publishing via an OAuth refresh token.
+    # Get one with: python -m backend.youtube_auth
+    youtube_client_id: str = Field(default="", alias="YOUTUBE_CLIENT_ID")
+    youtube_client_secret: str = Field(default="", alias="YOUTUBE_CLIENT_SECRET")
+    youtube_refresh_token: str = Field(default="", alias="YOUTUBE_REFRESH_TOKEN")
+    # public | unlisted | private. Start private until you trust the pipeline.
+    youtube_privacy: str = Field(default="public", alias="YOUTUBE_PRIVACY")
+    # Model for LLM_PROVIDER=claude-cli (blank = Claude Code's default)
+    claude_cli_model: str = Field(default="", alias="CLAUDE_CLI_MODEL")
 
     # ============ CLERK AUTHENTICATION ============
     # Identity provider for the SPA (Google/GitHub/email via Clerk's hosted

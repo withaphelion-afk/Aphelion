@@ -5,9 +5,27 @@ Approve topics and videos in the Aphelion app (`/studio`), then publish from the
 ## Setup (once, Ubuntu)
 ```bash
 sudo apt install -y python3-venv ffmpeg
-npm i -g @anthropic-ai/claude-code && claude   # log in once with your Claude plan
-cd studio && ./setup.sh
+npm i -g @anthropic-ai/claude-code && claude      # log in once with your Claude plan
+cd studio && ./setup.sh && cp .env.example .env   # put the backend's API_ACCESS_KEY in .env
 ```
+Backend `.env` (repo root) — add:
+```
+LLM_PROVIDER=claude-cli          # caption assist + composer on your Claude plan
+YOUTUBE_CLIENT_ID=...            # see backend/youtube_auth.py for the 3-minute setup
+YOUTUBE_CLIENT_SECRET=...
+YOUTUBE_REFRESH_TOKEN=...        # python -m backend.youtube_auth
+YOUTUBE_PRIVACY=private          # switch to public once you trust it
+```
+
+## Automated flow (with approvals)
+```
+./scout.sh --push      → ranked topics appear in Aphelion /studio  → you Approve
+./worker.sh            → renders approved topics, uploads them     → you Approve → Queue (or Redo with notes)
+Queue                  → Publish now / Schedule (YouTube, LinkedIn)
+python -m pipeline.learn → YouTube stats → playbook/playbook.md → better topics & scripts next time
+```
+Run all of it daily: `crontab -e` → `30 9 * * * /full/path/Aphelion/studio/daily.sh >> /full/path/Aphelion/studio/runs/daily.log 2>&1`
+(daily.sh = learn → scout --push → render anything approved). Keep `./worker.sh` running too if you want renders within seconds of approving.
 
 ## Make a video
 ```bash

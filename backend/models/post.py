@@ -25,6 +25,7 @@ class PostPlatform(str, Enum):
     """Platform where post is published"""
     INSTAGRAM = "instagram"
     LINKEDIN = "linkedin"
+    YOUTUBE = "youtube"
     BOTH = "both"
 
 
@@ -123,6 +124,9 @@ class Post(Base):
             self.instagram_post_id = post_id
         elif platform == "linkedin":
             self.linkedin_post_id = post_id
+        elif platform == "youtube":
+            # No dedicated column; reassign so SQLAlchemy sees the JSON change.
+            self.post_metadata = {**(self.post_metadata or {}), "youtube_id": post_id}
 
         self.updated_at = utcnow()
 

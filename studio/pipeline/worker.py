@@ -1,0 +1,48 @@
+"""Render worker: claims approved topics from Aphelion, makes the video, uploads it for your review.
+
+  python -m pipeline.worker            # loop forever (poll every 30s)
+  python -m pipeline.worker --once     # process what's queued, then exit (for cron)
+"""
+import argparse, json, time, traceback
+from . import aphelion
+from .make import produce, log
+
+
+def run_one() -> bool:
+    t = aphelion.post("/api/studio/next")["topic"]
+    if not t:
+        return False
+    log(f"▶ topic #{t['id']}: {t['topic']}" + (f"  (notes: {t['feedback']})" if t.get("feedback") else ""))
+    try:
+        brief = t["topic"] + (f". Hook idea: {t['hook']}" if t.get("hook") else "") + (f". Angle: {t['angle']}" if t.get("angle") else "")
+        run = produce(brief, feedback=t.get("feedback", ""), key=t["topic"])
+        spec = json.loads((run / "spec.json").read_text())
+        slim = {k: v for k, v in spec.items() if k not in ("captions",)}
+        aphelion.upload_video(t["id"], run / "video.mp4", {
+            "title": spec.get("title") or t["topic"], "caption": spec.get("caption") or "", "spec": json.dumps(slim)})
+        log(f"✔ uploaded #{t['id']} for review")
+    except Exception as e:
+        traceback.print_exc()
+        aphelion.post(f"/api/studio/topics/{t['id']}/fail", {"error": f"{type(e).__name__}: {e}"[:1500]})
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--every", type=int, default=30)
+    a = ap.parse_args()
+    log(f"worker → {aphelion.URL}")
+    while True:
+        try:
+            did = run_one()
+        except Exception as e:  # backend down etc. — keep the loop alive
+            log(f"⚠ {e}"); did = False
+        if not did:
+            if a.once:
+                return
+            time.sleep(a.every)
+
+
+if __name__ == "__main__":
+    main()

@@ -24,9 +24,9 @@ def log(msg: str, t0=[time.time()]):
     print(f"[{time.time() - t0[0]:6.1f}s] {msg}", flush=True)
 
 
-def write_script(topic: str) -> dict:
+def write_script(topic: str, feedback: str = "") -> dict:
     pb = PLAYBOOK.read_text() if PLAYBOOK.exists() else "(none yet)"
-    return llm.ask_json(llm.render_prompt("script", topic=topic, playbook=pb))
+    return llm.ask_json(llm.render_prompt("script", topic=topic, playbook=pb, feedback=feedback or "(none)"))
 
 
 def scene_text(s: dict) -> str:
@@ -115,31 +115,42 @@ def main():
     if not (a.topic or a.spec):
         ap.error("give a topic or --spec")
 
-    spec = json.loads(Path(a.spec).read_text()) if a.spec else (log(f"writing script: {a.topic}") or write_script(a.topic))
-    key = a.topic or spec.get("title") or Path(a.spec).stem
+    spec = json.loads(Path(a.spec).read_text()) if a.spec else None
+    produce(a.topic, spec=spec, voice=a.voice, music=a.music, preview=a.preview, render=not a.no_render,
+            key=a.topic or (spec or {}).get("title") or Path(a.spec or "video").stem)
+
+
+def produce(topic: str | None, spec: dict | None = None, feedback: str = "", voice: str | None = None,
+            music: str | None = None, preview: bool = False, render: bool = True, key: str | None = None) -> Path:
+    """Topic (or ready spec) → runs/<id>/ with video.mp4. Reused by the CLI and the worker."""
+    if spec is None:
+        log(f"writing script: {topic}")
+        spec = write_script(topic, feedback)
+    key = key or topic or spec.get("title") or "video"
     rid = time.strftime("%Y%m%d-%H%M%S") + "-" + re.sub(r"[^a-z0-9]+", "-", key.lower())[:40].strip("-")
     run = ROOT / "runs" / rid
     run.mkdir(parents=True)
     spec.setdefault("fps", FPS)
     spec.setdefault("transition", TRANSITION)
     spec.setdefault("theme", THEMES[int(hashlib.md5(key.encode()).hexdigest(), 16) % len(THEMES)])
-    voice = a.voice or spec.get("voice") or "narrator"
+    voice = voice or spec.get("voice") or "narrator"
 
     spec["captions"] = build_audio(spec, run, voice)
     log(f"captions: {len(spec['captions'])} words")
     pub = VIDEO / "public" / "runs" / rid
     pub.mkdir(parents=True, exist_ok=True)
-    mix(run, pub / "audio.wav", pick_music(a.music))
+    mix(run, pub / "audio.wav", pick_music(music))
     shutil.copy(pub / "audio.wav", run / "audio.wav")
     spec["audio"] = f"runs/{rid}/audio.wav"
     (run / "spec.json").write_text(json.dumps(spec, indent=1))
     (run / "meta.json").write_text(json.dumps({k: spec.get(k) for k in ("title", "caption")} | {"voice": voice, "id": rid}, indent=1))
     log("audio mixed")
-    if a.no_render:
-        return
-    env = os.environ | ({"PREVIEW": "1"} if a.preview else {})
-    subprocess.run(["node", "render.mjs", str(run / "spec.json"), str(run / "video.mp4")], cwd=VIDEO, env=env, check=True)
-    log(f"✔ {run / 'video.mp4'}")
+    if render:
+        env = os.environ | ({"PREVIEW": "1"} if preview else {})
+        subprocess.run(["node", "render.mjs", str(run / "spec.json"), str(run / "video.mp4")], cwd=VIDEO, env=env, check=True)
+        shutil.rmtree(pub, ignore_errors=True)  # audio is baked into the mp4 now
+        log(f"✔ {run / 'video.mp4'}")
+    return run
 
 
 if __name__ == "__main__":
