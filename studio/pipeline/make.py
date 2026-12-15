@@ -101,12 +101,17 @@ def pick_music(arg: str | None) -> Path | None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("topic", nargs="?")
+    ap.add_argument("--pick", type=int, help="use topic N from the latest `python -m pipeline.scout` run")
     ap.add_argument("--spec", help="use an existing spec JSON instead of asking Claude")
     ap.add_argument("--voice", help="preset (narrator, energetic, female, calm, hindi_m, hindi_f) or Kokoro id")
     ap.add_argument("--music", help="music file (default: random from assets/music)")
     ap.add_argument("--preview", action="store_true", help="half-res 30fps fast render")
     ap.add_argument("--no-render", action="store_true")
     a = ap.parse_args()
+    if a.pick:
+        latest = sorted((ROOT / "runs").glob("topics-*.json"))[-1]
+        t = json.loads(latest.read_text())["topics"][a.pick - 1]
+        a.topic = f'{t["topic"]}. Hook idea: {t.get("hook", "")}. Angle: {t.get("angle", "")}'
     if not (a.topic or a.spec):
         ap.error("give a topic or --spec")
 

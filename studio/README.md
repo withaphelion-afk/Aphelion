@@ -22,6 +22,12 @@ Live preview / tweak visuals: `cd video && npm run studio`.
 
 Music: drop royalty-free tracks (YouTube Audio Library, Pixabay) into `assets/music/` — one is picked per video and auto-ducked under the voice.
 
+## Daily flow (today, before Aphelion approval is wired)
+```bash
+./scout.sh            # prints ranked topics
+./make.sh --pick 2    # make the one you like
+```
+
 ## How it's built (reuse points)
 | Piece | File | Extend by |
 |---|---|---|
@@ -39,7 +45,7 @@ Text markup: wrap words in `*asterisks*` for the accent colour.
 1. ✅ Video engine: 7 scene types, transitions, word-pop captions, camera motion, grain, progress bar
 2. ✅ Voice: Kokoro + whisper captions + broadcast mix (−14 LUFS), SFX
 3. ✅ Script writer via `claude -p`
-4. Trend scout + ranker → topics in Aphelion for approval
+4. ✅ Trend scout (`./scout.sh`: Google Trends, Wikipedia, Hacker News, Reddit) + Claude ranking → `./make.sh --pick 1`. Next: send to Aphelion for approval
 5. Studio page in Aphelion: approve topics/videos → queue as drafts
 6. YouTube publisher in Aphelion backend
 7. Analytics → `playbook/playbook.md`
