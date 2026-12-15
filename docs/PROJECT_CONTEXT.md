@@ -1,6 +1,8 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-15. Read this first when picking the project back up._
+_Last updated: 2026-12-15 (v2)._ Kept in sync per `CLAUDE.md`.
+
+_Previous header: Read this first when picking the project back up._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
@@ -54,6 +56,25 @@ Backend `.env`: `API_ACCESS_KEY`, `SECRET_KEY`, `LLM_PROVIDER=claude-cli`, `INST
 `studio/.env`: `APHELION_URL`, `APHELION_API_KEY` (= backend `API_ACCESS_KEY`).
 
 Open issue: the frontend `npm install` failed silently during first-time setup. The real error has not been captured yet.
+
+## Hosting decision in progress: serverless, ~$0–1/mo
+Agreed direction, waiting on the owner's answers before starting:
+- Website: S3 + CloudFront (as today). API: Flask on **AWS Lambda** (adapter), **free Postgres** (Supabase suggested),
+  EventBridge Scheduler in place of APScheduler, media in S3.
+- **Rendering on GitHub Actions.** The repo is public, so runners are free and unlimited; private would give 2,000 min/mo.
+  Claude runs in Actions with `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
+- Changing the language (Node/Next) does **not** lower cost. Pay-per-use hosting does.
+- Owner must answer: public or private repo · Supabase or Neon · migrate old data or start fresh · retire EC2/Render ·
+  AWS access as (a) a scoped deploy role via CloudFormation + GitHub OIDC or (b) the owner runs the commands.
+- Owner must provide (into secret stores, never chat): Claude OAuth token, Postgres URL, YouTube OAuth, existing app secrets.
+
+## Video direction (from owner feedback, 2026-12-15)
+The first demo (text on a gradient) is **not engaging**. The new direction is the **"What if…" timeline** format.
+See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
+- Needs: a full-screen visual every scene (stock footage via Pexels/Pixabay, and/or AI images via Cloudflare Workers AI FLUX),
+  a time counter HUD, a forward-moving story, music, a hook frame fully visible at 0.0s, and a loop ending.
+- Monetisation reality: Shorts ad revenue is ~$0.03–0.07 per 1k views. Real money comes from affiliate links, sponsors, long-form compilations and your own products.
+- Owner to decide: niche · language (EN / Hindi / Hinglish) · image source (Pexels key / Cloudflare account / Pollinations).
 
 ## Open decisions / next steps
 1. **Deploy target:** keep AWS (EC2 + S3/CloudFront) as the only host? Retire Render/Vercel config if so.
