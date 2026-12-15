@@ -1,10 +1,16 @@
 # Aphelion
 
-Upload a video once, and publish or schedule it to LinkedIn from a single
-dashboard — with roles, approvals, and an audit trail for every post.
+Upload a video once, and publish or schedule it to LinkedIn and YouTube from a single
+dashboard, with roles, approvals, and an audit trail for every post.
 
-**Frontend:** Vercel · **Backend:** Render (`render.yaml`), or locally with
-`python -m backend.app`
+**Aphelion Studio** (same app, chosen before sign-in) finds trending topics and turns
+them into animated vertical videos for your approval. See **[studio/README.md](studio/README.md)**.
+
+> **Picking this up again? Start with [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md):**
+> current state, where it runs, costs, and open decisions.
+
+**Hosting today:** AWS: backend on EC2 (`aphelion-backend`), frontend on S3 + CloudFront.
+Both are deployed **manually**; merging to `main` deploys nothing. Locally: `python -m backend.app`.
 
 > Frontend and backend are on different origins, so three settings have to
 > agree or sign-in breaks in ways that do not point at the cause:
@@ -35,6 +41,9 @@ For how any of it works internally, see **[docs/ARCHITECTURE.md](docs/ARCHITECTU
 | Audit log (who published what, when) | ✅ working |
 | Analytics | ⚠️ scaffolded — no real LinkedIn metrics yet |
 | **Scheduled posts firing on time** | ⚠️ needs an always-on instance — a post due while the free instance is asleep publishes when it next wakes (within an hour) or is reported as failed |
+| **Aphelion Studio**: topics → animated video → approval → Queue | ✅ working locally (render worker runs on your machine) |
+| Publish to YouTube Shorts | ✅ built and tested against simulated responses; needs `YOUTUBE_*` credentials |
+| `LLM_PROVIDER=claude-cli` (Claude via local Claude Code CLI, no API key) | ✅ working |
 | Publish to Instagram | ⛔ blocked on Meta App Review |
 | Publish to a **company page** | ⛔ blocked on LinkedIn partner approval |
 | AI caption assist | ✅ working — three drafts from your one-line brief; needs a real API key for whichever `LLM_PROVIDER` is set |
