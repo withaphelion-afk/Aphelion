@@ -1,0 +1,7 @@
+[
+  { "bg": "#07060f", "bg2": "#160b2e", "fg": "#ffffff", "accent": "#b6ff3b", "accent2": "#7c5cff" },
+  { "bg": "#0a0a0a", "bg2": "#2a0a0a", "fg": "#ffffff", "accent": "#ff3b3b", "accent2": "#ff9f1c" },
+  { "bg": "#03121a", "bg2": "#06283d", "fg": "#ffffff", "accent": "#2ee6ff", "accent2": "#1b6cff" },
+  { "bg": "#120a00", "bg2": "#2b1600", "fg": "#fff8ec", "accent": "#ffc53b", "accent2": "#ff6a00" },
+  { "bg": "#0d0716", "bg2": "#2a0b2b", "fg": "#ffffff", "accent": "#ff4fd8", "accent2": "#7a5cff" }
+]

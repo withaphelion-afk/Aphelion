@@ -1,6 +1,10 @@
 node_modules/
-out/
+.venv
 .venv/
+.models/
+runs/
+video/out/
+video/public/runs/
 __pycache__/
 *.db
 .env
