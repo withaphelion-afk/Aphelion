@@ -222,6 +222,8 @@ def create_app():
     app.register_blueprint(caption_bp)  # Caption generation
     app.register_blueprint(post_bp)  # Post creation & publishing
     app.register_blueprint(scheduler_bp)  # Scheduling & optimal timing
+    from backend.api.internal_routes import internal_bp
+    app.register_blueprint(internal_bp)  # serverless clock tick (/events)
     app.register_blueprint(admin_bp)
     app.register_blueprint(publish_bp)
     app.register_blueprint(caption_bp_legacy)  # Legacy captions

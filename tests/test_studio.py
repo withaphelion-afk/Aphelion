@@ -90,7 +90,7 @@ def test_full_lifecycle_to_queue_drafts(client, users, mp4):
     assert r.json["status"] == "review" and r.json["has_video"]
     assert client.get(f"/api/studio/topics/{tid}/video", headers=me).status_code == 200
 
-    r = client.post(f"/api/studio/topics/{tid}/accept", headers=me, json={"platforms": ["youtube", "linkedin"]})
+    r = client.post(f"/api/studio/topics/{tid}/accept", headers=me, json={"platforms": ["youtube", "linkedin"], "schedule": "manual"})
     assert r.status_code == 200 and r.json["status"] == "accepted"
     assert sorted(p["platform"] for p in r.json["posts"]) == ["linkedin", "youtube"]
     assert all(p["status"] == "draft" for p in r.json["posts"])
@@ -163,3 +163,15 @@ def test_claude_cli_provider_selected(monkeypatch):
     if hasattr(cfg.get_settings, "cache_clear"):
         cfg.get_settings.cache_clear()
     assert isinstance(get_provider(), ClaudeCliProvider)
+
+
+def test_next_slot_picks_evening_ist_and_skips_taken():
+    from datetime import datetime, timezone
+    from backend.api.studio_routes import next_slot, IST
+    db = MagicMock(); db.query.return_value.filter.return_value.all.return_value = []
+    now = datetime(2026, 12, 16, 6, 0, tzinfo=timezone.utc)  # 11:30 IST
+    t = next_slot(db, "youtube", now).astimezone(IST)
+    assert (t.hour, t.minute, t.day) == (18, 0, 16)
+    db.query.return_value.filter.return_value.all.return_value = [MagicMock(scheduled_time=next_slot(db, "youtube", now))]
+    t2 = next_slot(db, "youtube", now).astimezone(IST)
+    assert (t2.hour, t2.minute) == (18, 30)

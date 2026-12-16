@@ -1,0 +1,13 @@
+# Backend on AWS Lambda (container image). The Flask app runs unchanged behind the
+# AWS Lambda Web Adapter; EventBridge ticks arrive as POST /events (scheduler).
+FROM public.ecr.aws/docker/library/python:3.12-slim
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+WORKDIR /var/task
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0 boto3
+COPY backend/ backend/
+ENV PORT=8080 PYTHONPATH=/var/task AWS_LWA_READINESS_CHECK_PATH=/health AWS_LWA_PASS_THROUGH_PATH=/events \
+    SCHEDULER_MODE=external MEDIA_BACKEND=object PYTHONUNBUFFERED=1
+# Lambda's filesystem is read-only except /tmp: run from /tmp so data/ and logs/ are writable scratch.
+CMD ["gunicorn", "--chdir", "/tmp", "-b", "0.0.0.0:8080", "-w", "1", "--threads", "4", "--timeout", "300", "backend.app:create_app()"]

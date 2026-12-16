@@ -1,0 +1,31 @@
+{
+ "title": "What if all of India jumped at once? 🌍",
+ "description": "146 crore people. One jump. Does the Earth actually move? The answer is smaller than an atom.",
+ "hashtags": ["whatif", "india"],
+ "header": "What if all of *India* jumped?",
+ "voice": "energetic",
+ "scenes": [
+  {"type": "hook", "text": "What if *146 crore* Indians jumped at once?", "say": "What if every single Indian jumped at the exact same second?",
+   "img": "aerial drone shot of an enormous crowd of Indian people in a vast city square, everyone mid-jump in the air, golden hour, India Gate in the distance"},
+  {"type": "punch", "say": "One hundred forty six crore people. Babies, grandparents, everyone. Three. Two. One.",
+   "img": "huge crowd of Indian people of all ages, grandparents and children, crouching ready to jump, looking up at the sky, tense excitement, festival colours",
+   "hud": [{"kind": "pill", "text": "ALL OF INDIA", "x": 50, "y": 24, "at": 0.2}, {"kind": "chip", "text": "3 · 2 · 1", "x": 50, "y": 34, "at": 1.4}]},
+  {"type": "bigstat", "text": "90 MILLION TONNES", "sub": "of *humans* leave the ground", "say": "Ninety million tonnes of humans leave the ground together.",
+   "img": "thousands of people frozen mid-air above crowded Mumbai rooftops, low angle looking up, dramatic sky"},
+  {"type": "kinetic", "lines": ["Does *Earth* move?", "*Yes.*"], "say": "So, does the Earth get pushed? Yes. Physics says it actually moves.",
+   "img": "planet Earth from space at night, India glowing with city lights, thin blue atmosphere",
+   "hud": [{"kind": "arrow", "x": 58, "y": 44, "at": 1.0, "rot": 0}]},
+  {"type": "bigstat", "text": "< 1 ATOM", "sub": "that's how far *Earth* moves", "say": "By less than the width of one atom. Earth is about seventy trillion times heavier than all of us.",
+   "img": "extreme macro of a single glowing atom with electron orbits, deep blue space background, scientific"},
+  {"type": "punch", "say": "Then everyone lands. Boom. That's roughly a hundred tonnes of TNT worth of energy.",
+   "img": "massive ring of dust exploding outward as a giant crowd lands on the ground in an Indian city, shockwave, slow motion",
+   "hud": [{"kind": "gauge", "text": "IMPACT ENERGY", "x": 50, "y": 22, "at": 0.6, "value": 0.9}]},
+  {"type": "bigword", "word": "TREMOR?", "sub": "barely", "say": "But spread across the whole country, it's barely a tremor. Seismographs would just twitch.",
+   "img": "close up of a seismograph needle drawing a small spike on paper, dramatic lighting"},
+  {"type": "punch", "say": "The real damage? Millions of phones dropped, chai spilled everywhere, and every dog in India losing its mind.",
+   "img": "funny chaotic Indian street, spilled chai glasses flying, people dropping phones, dogs barking, cartoonish energy",
+   "hud": [{"kind": "pill", "text": "REAL DAMAGE", "x": 50, "y": 22, "at": 0.3}, {"kind": "circle", "x": 50, "y": 45, "at": 1.5}]},
+  {"type": "outro", "text": "Earth *wins*.", "cta": "Comment JUMP for part 2", "say": "So Earth wins. But what if all of India jumped in one single spot? Comment jump for part two.",
+   "img": "aerial drone shot of an enormous crowd of Indian people in a vast city square, everyone mid-jump in the air, golden hour, India Gate in the distance"}
+ ]
+}

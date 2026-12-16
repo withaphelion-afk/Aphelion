@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
@@ -170,8 +171,44 @@ def accept(db, owner, tid):
     audit(db, action="studio.accepted", actor=owner, target=f"studio_topic:{t.id}", detail=",".join(platforms),
           ip_address=request.remote_addr)
     db.commit()
+    if body.get("schedule", "auto") == "auto":  # approved = goes out at the next best slot, no extra click
+        _auto_schedule(db, owner, ids)
     db.refresh(t)
     return jsonify(_with_posts(db, t))
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+# Research (docs/VIRAL_RESEARCH.md): 1M+ Shorts cluster at 17:00–20:00 IST, peak 18:00.
+SLOTS = [(18, 0), (18, 30), (17, 30), (19, 0), (19, 30), (20, 0)]
+
+
+def next_slot(db, platform: str, now: datetime | None = None) -> datetime:
+    """Next free evening slot (IST) for this platform; one post per slot, spills to the next day."""
+    now = now or datetime.now(timezone.utc)
+    taken = {p.scheduled_time.replace(tzinfo=timezone.utc) if p.scheduled_time.tzinfo is None else p.scheduled_time
+             for p in db.query(Post).filter(Post.platform == platform, Post.status == PostStatus.SCHEDULED,
+                                            Post.scheduled_time.isnot(None)).all()}
+    day = now.astimezone(IST).date()
+    for d in range(60):
+        for h, m in SLOTS:
+            t = datetime(day.year, day.month, day.day, h, m, tzinfo=IST) + timedelta(days=d)
+            tu = t.astimezone(timezone.utc)
+            if tu > now + timedelta(minutes=10) and all(abs((tu - x).total_seconds()) > 60 for x in taken):
+                return tu
+    return now + timedelta(hours=1)
+
+
+def _auto_schedule(db, owner, ids):
+    """Schedule each accepted post at the next best slot. Returns {post_id: iso time}."""
+    from backend.core.scheduler import get_scheduler
+    out = {}
+    for pid in ids:
+        post = db.get(Post, pid)
+        when = next_slot(db, post.platform)
+        if get_scheduler().schedule_post(owner, pid, when):
+            out[pid] = when.isoformat()
+            db.expire_all()
+    return out
 
 
 @studio_bp.route("/topics/<int:tid>/video", methods=["GET"])

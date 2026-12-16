@@ -81,7 +81,7 @@ function ReviewCard({ t }: { t: StudioTopic }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={BTN_PRIMARY} disabled={act.isPending || !platforms.length}
-            onClick={() => act.mutate(() => acceptTopic(t.id, platforms, caption))}>Approve → Queue</button>
+            onClick={() => act.mutate(() => acceptTopic(t.id, platforms, caption))}>Approve → auto-post ~6 PM IST</button>
           <button className={BTN_DANGER} disabled={act.isPending} onClick={() => act.mutate(() => rejectTopic(t.id))}>Discard</button>
         </div>
         <div className="flex gap-2">
@@ -96,7 +96,7 @@ function ReviewCard({ t }: { t: StudioTopic }) {
 
 function Row({ t }: { t: StudioTopic }) {
   const act = useAct()
-  const label: Record<string, string> = { approved: 'Queued for render', rendering: 'Rendering…', failed: 'Failed', accepted: 'In Queue', rejected: 'Skipped' }
+  const label: Record<string, string> = { approved: 'Queued for render', rendering: 'Rendering…', failed: 'Failed', accepted: 'Scheduled', rejected: 'Skipped' }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3">
       <div className="min-w-0">
@@ -132,7 +132,7 @@ export default function Studio() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={H1}>Studio</h1>
-          <p className={SUB}>Approve topics → the worker renders them → approve the video → it lands in the <NavLink to="/queue" className="underline">Queue</NavLink>.</p>
+          <p className={SUB}>Approve topics → the worker renders them → approve the video → it is scheduled at the next best slot (~6 PM IST) in the <NavLink to="/queue" className="underline">Queue</NavLink>.</p>
         </div>
         <button className={BTN_QUIET} onClick={() => act.mutate(refreshMetrics)}>Refresh YouTube stats</button>
       </div>

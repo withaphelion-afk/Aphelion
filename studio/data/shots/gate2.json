@@ -1,0 +1,1 @@
+{"scene": "studio", "fps": 30, "characters": [{"look": "ari", "y": 2.6, "perform": [["walk", 2.4, "neutral"], ["idle_talk", 1.5, "smile"], ["hands_head", 2.5, "shocked"], ["shrug", 2.0, "worried"], ["wave", 1.5, "big_smile"]]}], "camera": {"frame": "full", "move": "push_in", "angle": -12}}

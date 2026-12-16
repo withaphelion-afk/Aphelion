@@ -165,6 +165,11 @@ class Settings(BaseSettings):
 
     # ============ SCHEDULER SETTINGS ============
     scheduler_enabled: bool = Field(default=True, alias="SCHEDULER_ENABLED")
+    # "thread" = in-process APScheduler (laptop/EC2). "external" = serverless: EventBridge
+    # calls POST /events every few minutes and due posts are published then.
+    scheduler_mode: str = Field(default="thread", alias="SCHEDULER_MODE")
+    # Shared secret the EventBridge tick must carry (Lambda can't add headers to events).
+    tick_secret: str = Field(default="", alias="TICK_SECRET")
     # How late a post may be published after its scheduled time. The process
     # is not always up when a post comes due - a deploy, a crash, or a free
     # instance sleeping through the moment - so recovery has to tolerate some

@@ -1,0 +1,2 @@
+{"scene": "outdoor", "time": "golden", "ground": "grass", "characters": [{"look": "ari", "y": 2.0, "perform": [["walk", 2.0, "neutral"], ["jump", 1.5, "shocked"]]}],
+ "camera": {"frame": "full", "move": "orbit", "tilt": 4}}
