@@ -13,11 +13,12 @@ def reset(w=1080, h=1920, fps=30, engine="EEVEE"):
     s.render.engine = EEVEE if engine == "EEVEE" else "CYCLES"
     if engine != "EEVEE":
         s.cycles.samples, s.cycles.use_denoising = 32, True
-    s.view_settings.view_transform = "AgX"
+    s.view_settings.view_transform = "Standard"  # keeps the brand blue saturated (AgX washes it out)
+    s.view_settings.look = "None"
     return s
 
 
-def blue_studio(top=(0.18, 0.55, 1.0), bottom=(0.55, 0.82, 1.0)):
+def blue_studio(top=(0.02, 0.22, 0.85), bottom=(0.25, 0.62, 1.0)):
     """Infinite-looking backdrop: world gradient + curved floor that blends into it."""
     w = bpy.data.worlds.new("bg"); bpy.context.scene.world = w; w.use_nodes = True
     n = w.node_tree.nodes; l = w.node_tree.links; n.clear()
@@ -29,7 +30,7 @@ def blue_studio(top=(0.18, 0.55, 1.0), bottom=(0.55, 0.82, 1.0)):
     bpy.ops.mesh.primitive_plane_add(size=60); floor = bpy.context.object
     floor.is_shadow_catcher = True
     # lights: big soft key, rim, fill
-    for loc, e, size in (((2.5, -3, 4), 900, 4), ((-3, 2, 3), 600, 3), ((-3, -3, 1.5), 200, 5)):
+    for loc, e, size in (((2.5, -3, 4), 420, 4), ((-3, 2, 3), 380, 3), ((-3, -3, 1.5), 140, 5)):
         bpy.ops.object.light_add(type="AREA", location=loc); L = bpy.context.object
         L.data.energy, L.data.size = e, size
         d = -L.location; L.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
