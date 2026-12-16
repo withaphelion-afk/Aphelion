@@ -92,3 +92,4 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - `studio/research/` collects Shorts stats via YouTube Data API (collect / track / analyze). Data stays local (`studio/research/data/`, gitignored). Findings in `docs/VIRAL_RESEARCH.md`.
 - Video design rules from viral frames: `docs/VIDEO_DESIGN.md` (tool: `./research.sh frames`).
 - New video design is live in the engine (see `docs/VIDEO_DESIGN.md` → Status). Approved videos auto-schedule at ~6 PM IST.
+- **Decision (2026-12-16): own 3D animation with Blender** (Zack D. Films genre, our own look). Blender runs headless from scripts; the owner never opens it. `studio/blender/`: `character.py` (our presenter "Ari", built from MakeHuman CC0 assets via the MPFB extension), `studio.py` (blue studio, lights, camera). Motion: CMU mocap library (free, ~2,600 clips) retargeted onto our rig. Pictures from outside (Pollinations) are only a fallback now.
