@@ -146,6 +146,14 @@ def grain_mod(r, s, rate=60, smooth=120):
     return g / (np.max(g) + 1e-9)
 
 
+def phone(x, amt=0.6, lo=150, hi=1400):
+    """Phone-speaker translation: saturate the low layer to add audible harmonics (the brain fills in the sub)."""
+    x = np.asarray(x, np.float64)
+    pk = np.max(np.abs(x)) + 1e-9
+    h = bp(np.tanh(4 * x / pk), lo, hi)
+    return x + amt * h * pk / (np.max(np.abs(h)) + 1e-9)
+
+
 def finish(x, fade_in=0.002, fade_out=0.015):
     x = np.nan_to_num(np.asarray(x, np.float64))
     x = hp(x, 20, 1)  # kill DC
@@ -173,7 +181,7 @@ def impact_soft(r):
     f = r.uniform(90, 130)
     body = tone(f, f * 0.6, s) * env_ad(s, 0.003, 0.12)
     tex = lp(noise(r, s), r.uniform(600, 1000)) * env_ad(s, 0.002, 0.05)
-    return room(body + 0.7 * tex, r, 0.2, 0.12, 2500)
+    return room(phone(body + 0.7 * tex), r, 0.2, 0.12, 2500)
 
 
 def impact_hard(r):
@@ -182,7 +190,7 @@ def impact_hard(r):
     sub = tone(f * 1.6, f, s) * env_ad(s, 0.002, 0.35)
     mid = bp(noise(r, s), 200, 900) * env_ad(s, 0.001, 0.09)
     snap = bp(noise(r, s), 2000, 6000) * env_ad(s, 0.0005, 0.015)
-    return room(sub + 0.8 * mid + 0.6 * snap, r, 0.35, 0.2)
+    return room(phone(sub + 0.8 * mid) + 0.6 * snap, r, 0.35, 0.2)
 
 
 def thud_body(r):
@@ -191,7 +199,7 @@ def thud_body(r):
     body = tone(f * 1.4, f * 0.8, s) * env_ad(s, 0.004, 0.18)
     flesh = lp(noise(r, s), r.uniform(300, 500)) * env_ad(s, 0.003, 0.08)
     cloth = bp(noise(r, s), 1500, 5000) * env_ad(s, 0.002, 0.04) * 0.15
-    return room(body + flesh + cloth, r, 0.2, 0.15, 2000)
+    return room(phone(body + flesh) + cloth, r, 0.2, 0.15, 2000)
 
 
 def crack_bone(r):
@@ -311,7 +319,7 @@ def _step(r, hard=1.0):
     x = np.zeros(N(s))
     f = r.uniform(60, 90)
     heel = tone(f * 1.3, f, 0.12) * env_ad(0.12, 0.002, 0.05 * hard) + lp(noise(r, 0.12), r.uniform(250, 450)) * env_ad(0.12, 0.001, 0.035)
-    add(x, heel, 0.0, hard)
+    add(x, phone(heel, 0.8), 0.0, hard)
     grit = bp(noise(r, 0.06), r.uniform(900, 1500), r.uniform(3000, 5000)) * env_ad(0.06, 0.003, 0.03)
     add(x, grit, r.uniform(0.04, 0.08) / hard, 0.35)
     return room(x, r, 0.18, 0.15, 2500)
@@ -357,7 +365,7 @@ def heartbeat(r):
         f = r.uniform(45, 60)
         b = tone(f * 1.5, f, 0.2) * env_ad(0.2, 0.012, 0.09, 4)
         b += 0.35 * tone(f * 3, f * 2, 0.2) * env_ad(0.2, 0.008, 0.05, 4)  # audible on phones
-        add(x, lp(b, 300), at, g)
+        add(x, phone(lp(b, 300), 0.7, 120, 600), at, g)
     return x
 
 
@@ -418,7 +426,7 @@ def rumble_low(r):
     x = lp(noise(r, s, "brown"), 90, 4)
     x += 0.6 * np.sin(2 * np.pi * r.uniform(32, 45) * t) * (0.6 + 0.4 * np.sin(2 * np.pi * r.uniform(0.3, 0.8) * t))
     x += 0.15 * lp(noise(r, s), 250) * (0.5 + 0.5 * grain_mod(r, s, smooth=8))  # gravelly harmonics, audible on phones
-    return x * bell(s, 0.35, 0.8)
+    return phone(x, 0.5, 100, 500) * bell(s, 0.35, 0.8)
 
 
 def riser(r):
@@ -436,7 +444,7 @@ def riser(r):
 def hit_stinger(r):
     s = 1.8
     x = np.zeros(N(s))
-    add(x, tone(130, 38, s) * env_ad(s, 0.002, 0.8, 4), 0.0, 1.0)
+    add(x, phone(tone(130, 38, s) * env_ad(s, 0.002, 0.8, 4), 0.7), 0.0, 1.0)
     add(x, bp(noise(r, 0.4), 150, 4000) * env_ad(0.4, 0.001, 0.12), 0.0, 0.7)
     root = r.choice([110.0, 98.0, 123.47])
     chord = sum(np.sin(2 * np.pi * root * m * t_axis(s) * (1 + r.uniform(-0.003, 0.003))) for m in (1, 1.5, 2, 3))
@@ -491,7 +499,7 @@ def wind_ambience(r):
 def room_tone(r):
     s = 4.0
     t = t_axis(s)
-    x = lp(noise(r, s, "brown"), 400) + 0.3 * lp(noise(r, s, "pink"), 1500)
+    x = lp(noise(r, s, "brown"), 600) + 0.6 * bp(noise(r, s, "pink"), 150, 2500)
     fade = np.minimum(1, np.minimum(t / 0.3, (s - t) / 0.3))
     return x * fade
 
