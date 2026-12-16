@@ -11,7 +11,7 @@ import numpy as np
 import soundfile as sf
 
 from voice import voice as V
-from . import llm, sfx, timeline
+from . import images, llm, meta, sfx, timeline
 
 ROOT = Path(__file__).resolve().parent.parent
 VIDEO = ROOT / "video"
@@ -69,7 +69,7 @@ def build_audio(spec: dict, run: Path, voice: str) -> list[dict]:
         if i:
             place(fx, kit["whoosh"], max(0, t - 0.1), 0.5)
         typ = spec["scenes"][i]["type"]
-        if typ in ("hook", "bigword", "stat"):
+        if typ in ("hook", "bigword", "stat", "bigstat"):
             place(fx, kit["boom"], t + (0.15 if typ == "hook" else 0.08), 0.6)
         if typ == "outro":
             place(fx, kit["riser"], max(0, t - 1.0), 0.35)
@@ -135,15 +135,26 @@ def produce(topic: str | None, spec: dict | None = None, feedback: str = "", voi
     spec.setdefault("theme", THEMES[int(hashlib.md5(key.encode()).hexdigest(), 16) % len(THEMES)])
     voice = voice or spec.get("voice") or "narrator"
 
-    spec["captions"] = build_audio(spec, run, voice)
-    log(f"captions: {len(spec['captions'])} words")
     pub = VIDEO / "public" / "runs" / rid
     pub.mkdir(parents=True, exist_ok=True)
+    for i, s in enumerate(spec["scenes"]):  # pictures (cached; paced for the free tier)
+        if s.get("img"):
+            first = next(j for j, x in enumerate(spec["scenes"]) if x.get("img") == s["img"])  # same prompt = same picture (loop ending)
+            p = images.fetch(s["img"], seed=7 + first)
+            if p:
+                shutil.copy(p, pub / f"img{i}.jpg"); shutil.copy(p, run / f"img{i}.jpg")
+                s["bg"] = f"runs/{rid}/img{i}.jpg"
+            log(f"image {i + 1}/{len(spec['scenes'])} {'ok' if p else 'MISSING (gradient fallback)'}")
+    spec["captions"] = build_audio(spec, run, voice)
+    log(f"captions: {len(spec['captions'])} words")
     mix(run, pub / "audio.wav", pick_music(music))
     shutil.copy(pub / "audio.wav", run / "audio.wav")
     spec["audio"] = f"runs/{rid}/audio.wav"
     (run / "spec.json").write_text(json.dumps(spec, indent=1))
-    (run / "meta.json").write_text(json.dumps({k: spec.get(k) for k in ("title", "caption")} | {"voice": voice, "id": rid}, indent=1))
+    m = meta.build(spec, topic or "")
+    spec["title"], spec["caption"] = m["title"], m["caption"]
+    (run / "spec.json").write_text(json.dumps(spec, indent=1))
+    (run / "meta.json").write_text(json.dumps(m | {"voice": voice, "id": rid}, indent=1, ensure_ascii=False))
     log("audio mixed")
     if render:
         env = os.environ | ({"PREVIEW": "1"} if preview else {})

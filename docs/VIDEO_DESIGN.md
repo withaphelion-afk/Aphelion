@@ -25,3 +25,10 @@ Re-run: `cd studio && ./research.sh frames --set outliers`. One sheet covers 6 v
 | `Mascot`: SVG character rig (expressions, props, poses) plus emoji-faced objects | 8 |
 
 Visual sources (free): Pexels/Pixabay footage, Cloudflare Workers AI / Pollinations images, and our own SVG mascot.
+
+## Status (2026-12-16): built
+- `Bleed` (picture + Ken Burns + a virtual cut every 2.2s), `HudLayer` (pill/chip/arrow/circle/gauge), `Header`, punch `Captions` (1–3 words, y≈68%, keywords = *accent* words + numbers), `TitleCard` hook (readable at frame 0, "?" badge), `BigStat`, `Punch`.
+- Pictures: `studio/pipeline/images.py`. Pollinations, free with no key, 1 image every ~45s per network, cached in `studio/.cache/img/` by prompt. A repeated prompt reuses the same picture (loop ending). `POLLINATIONS_TOKEN` in `studio/.env` lifts the limit.
+- Post metadata: `studio/pipeline/meta.py` enforces title ≤ 8 words and ≤ 1 emoji, a 1–2 sentence description, and 2 topic hashtags + #Shorts.
+- Approve video → auto-scheduled at the next free evening slot (18:00, 18:30, 17:30, 19:00… IST) per platform (`next_slot` in `backend/api/studio_routes.py`).
+- Demo spec: `studio/data/india-jump.json` ("What if all of India jumped at once?").

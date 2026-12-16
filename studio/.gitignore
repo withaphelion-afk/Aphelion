@@ -8,3 +8,4 @@ video/public/runs/
 __pycache__/
 *.db
 .env
+.cache/

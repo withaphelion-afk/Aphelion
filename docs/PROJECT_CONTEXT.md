@@ -1,6 +1,6 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-16 (video design research). Read this first when picking up work._
+_Last updated: 2026-12-16 (viral video design built, auto-scheduling). Read this first when picking up work._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
@@ -91,3 +91,4 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 ## Research (2026-12-16)
 - `studio/research/` collects Shorts stats via YouTube Data API (collect / track / analyze). Data stays local (`studio/research/data/`, gitignored). Findings in `docs/VIRAL_RESEARCH.md`.
 - Video design rules from viral frames: `docs/VIDEO_DESIGN.md` (tool: `./research.sh frames`).
+- New video design is live in the engine (see `docs/VIDEO_DESIGN.md` → Status). Approved videos auto-schedule at ~6 PM IST.

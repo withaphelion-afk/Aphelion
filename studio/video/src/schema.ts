@@ -5,7 +5,15 @@ import { z } from "zod";
  * fills `duration` (from the voiceover) and `captions`/`audio`.
  * Text fields support *accent* markup: words wrapped in * get the accent colour.
  */
-const base = { say: z.string().default(""), duration: z.number().default(3) };
+/** HUD overlay item (game/explainer feel). x,y in % of the frame; at = seconds into the scene. */
+export const Hud = z.object({
+  kind: z.enum(["pill", "chip", "arrow", "circle", "gauge"]), text: z.string().default(""),
+  x: z.number().default(50), y: z.number().default(30), at: z.number().default(0.3),
+  value: z.number().default(1), rot: z.number().default(0),
+});
+export type HudT = z.infer<typeof Hud>;
+// img = AI image prompt (Claude writes it); bg = local file the pipeline fills in.
+const base = { say: z.string().default(""), duration: z.number().default(3), img: z.string().optional(), bg: z.string().optional(), hud: z.array(Hud).default([]) };
 
 export const Scene = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hook"), text: z.string(), ...base }),
@@ -14,6 +22,8 @@ export const Scene = z.discriminatedUnion("type", [
   z.object({ type: z.literal("list"), title: z.string(), items: z.array(z.string()), ...base }),
   z.object({ type: z.literal("compare"), left: z.object({ title: z.string(), points: z.array(z.string()) }), right: z.object({ title: z.string(), points: z.array(z.string()) }), ...base }),
   z.object({ type: z.literal("bigword"), word: z.string(), sub: z.string().default(""), ...base }),
+  z.object({ type: z.literal("bigstat"), text: z.string(), sub: z.string().default(""), ...base }),
+  z.object({ type: z.literal("punch"), ...base }),
   z.object({ type: z.literal("outro"), text: z.string(), cta: z.string().default("Follow for more"), ...base }),
 ]);
 
@@ -26,6 +36,7 @@ export const VideoSpec = z.object({
   scenes: z.array(Scene).min(1),
   captions: z.array(Word).default([]),
   audio: z.string().optional(),
+  header: z.string().optional(), // persistent question shown at the top after the hook
 });
 export type VideoSpecT = z.infer<typeof VideoSpec>;
 export type SceneT = z.infer<typeof Scene>;

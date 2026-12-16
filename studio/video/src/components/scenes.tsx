@@ -142,3 +142,45 @@ export const Outro: React.FC<P & { text: string; cta: string }> = ({ text, cta, 
     </Camera>
   );
 };
+
+const stroke = (w: number): React.CSSProperties => ({ WebkitTextStroke: `${w}px #000`, paintOrder: "stroke fill" });
+
+/** Title card (frame 0 is already a complete, readable thumbnail): two-tone question + bobbing "?" badge.
+ *  Words then pulse one by one as they are spoken. */
+export const TitleCard: React.FC<P & { text: string }> = ({ text, d, theme }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const ws = tokens(text); const per = Math.max(4, Math.floor((d * 0.45) / ws.length));
+  return (
+    <Camera d={d} impactAt={per * ws.length}>
+      <AbsoluteFill style={{ alignItems: "center", paddingTop: 330, padding: "330px 60px 0" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0 26px", fontSize: 124, fontWeight: 900, lineHeight: 1.02, textAlign: "center", textTransform: "uppercase", letterSpacing: -2 }}>
+          {ws.map((t, i) => { const p = enter(f, fps, i * per, POP); const pulse = 1 + 0.12 * Math.max(0, 1 - Math.abs(p - 1) * 6) * (p < 1.05 ? p : 1);
+            return <span key={i} style={{ display: "inline-block", color: t.accent ? theme.accent : "#fff", ...stroke(16),
+              transform: `scale(${f < i * per ? 1 : pulse})`, textShadow: "0 10px 30px rgba(0,0,0,.7)" }}>{t.w}</span>; })}
+        </div>
+        <div style={{ marginTop: 40, width: 150, height: 150, borderRadius: 75, background: "#E5252A", color: "#fff", fontSize: 120, fontWeight: 900,
+          display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 10px 40px rgba(0,0,0,.6)", transform: `translateY(${Math.sin(f / 6) * 10}px) rotate(${Math.sin(f / 9) * 8}deg)` }}>?</div>
+      </AbsoluteFill>
+    </Camera>
+  );
+};
+
+/** Huge italic payoff number, e.g. "108 KM/H → 0" + small sub line. */
+export const BigStat: React.FC<P & { text: string; sub: string }> = ({ text, sub, d, theme }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const s = enter(f, fps, 3, POP); const s2 = enter(f, fps, 14);
+  return (
+    <Camera d={d} impactAt={6}>
+      <AbsoluteFill style={{ ...pad, flexDirection: "column", gap: 20 }}>
+        <div style={{ fontSize: text.length > 10 ? 150 : 210, fontWeight: 900, fontStyle: "italic", color: theme.accent, textAlign: "center", lineHeight: 0.95,
+          letterSpacing: -4, ...stroke(18), transform: `scale(${interpolate(s, [0, 1], [2.2, 1])}) rotate(-4deg)`, opacity: Math.min(1, s * 2),
+          textShadow: "0 12px 40px rgba(0,0,0,.8)", textTransform: "uppercase" }}>{text}</div>
+        {sub && <div style={{ fontSize: 62, fontWeight: 900, color: "#fff", textTransform: "uppercase", textAlign: "center", ...stroke(12), opacity: s2, transform: `translateY(${(1 - s2) * 40}px)` }}>
+          <Rich text={sub} accent={theme.accent} /></div>}
+      </AbsoluteFill>
+    </Camera>
+  );
+};
+
+/** Picture-only beat: the image + punch captions carry it (fast cuts between big moments). */
+export const Punch: React.FC<P> = () => null;
