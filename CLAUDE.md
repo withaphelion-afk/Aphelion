@@ -4,7 +4,7 @@ Claude Code reads this file automatically in every session started in this repo.
 
 ## Always do
 1. **Read `docs/PROJECT_CONTEXT.md` before starting any task.** It is the source of truth for the project's state, hosting, costs, decisions and next steps.
-2. For video/content work, also read `docs/VIRAL_RESEARCH.md` and `studio/playbook/playbook.md`.
+2. For video/content work, also read `docs/VIRAL_RESEARCH.md`, `docs/VIDEO_DESIGN.md` and `studio/playbook/playbook.md`.
 3. **Keep the context in sync.** When a task changes the state, a decision, a cost, the hosting, or what we learned:
    - update `docs/PROJECT_CONTEXT.md` (bump the "Last updated" date, then edit the relevant section, and keep it short),
    - add video and viral learnings to `docs/VIRAL_RESEARCH.md`,
