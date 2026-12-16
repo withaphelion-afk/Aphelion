@@ -99,7 +99,10 @@ Resources:
             Action: sts:AssumeRoleWithWebIdentity
             Condition:
               StringEquals: {"token.actions.githubusercontent.com:aud": sts.amazonaws.com}
-              StringLike: {"token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubRepo}:ref:refs/heads/main"}
+              StringLike:
+                "token.actions.githubusercontent.com:sub":
+                  - !Sub "repo:${GitHubRepo}:ref:refs/heads/main"
+                  - "repo:withaphelion-afk@322810821/Aphelion@1351443864:ref:refs/heads/main"  # GitHub now sends owner/repo IDs in the subject
       Policies:
         - PolicyName: deploy-aphelion-only
           PolicyDocument:
