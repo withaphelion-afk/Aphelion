@@ -6,9 +6,9 @@ Parameters:
   GitHubRepo: {Type: String, Default: withaphelion-afk/Aphelion}
   ImageUri: {Type: String, Default: "", Description: "Leave EMPTY on first create. After the deploy workflow pushes the first image, update the stack with <RepoUri>:latest"}
   TickSecret: {Type: String, NoEcho: true, Description: "random string; the clock must carry it"}
-  FrontendBucket: {Type: String, Default: aphelion-frontend}
-  FrontendDistributionId: {Type: String, Description: "CloudFront distribution of the website"}
-  GitHubOidcProviderArn: {Type: String, Default: "", Description: "existing token.actions.githubusercontent.com provider ARN (leave empty to create one)"}
+  FrontendBucket: {Type: String, Default: aphelion-frontend-888150388431}
+  FrontendDistributionId: {Type: String, Default: EPIPL58OXRBGZ, Description: "CloudFront distribution of the website"}
+  GitHubOidcProviderArn: {Type: String, Default: "arn:aws:iam::888150388431:oidc-provider/token.actions.githubusercontent.com", Description: "existing token.actions.githubusercontent.com provider ARN (leave empty to create one)"}
 Conditions:
   MakeOidc: !Equals [!Ref GitHubOidcProviderArn, ""]
   HasImage: !Not [!Equals [!Ref ImageUri, ""]]

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 permissions: {id-token: write, contents: read}
 concurrency: {group: deploy, cancel-in-progress: false}
-env: {AWS_REGION: ap-south-1, FRONTEND_BUCKET: aphelion-frontend}
+env: {AWS_REGION: ap-south-1, FRONTEND_BUCKET: aphelion-frontend-888150388431}
 jobs:
   backend:
     runs-on: ubuntu-latest
