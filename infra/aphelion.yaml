@@ -107,7 +107,7 @@ Resources:
               - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: "*"}
               - {Effect: Allow, Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage], Resource: !GetAtt Repo.Arn}
               - {Effect: Allow, Action: [lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration, lambda:GetFunction, lambda:GetFunctionConfiguration], Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aphelion-backend"}
-              - {Effect: Allow, Action: [secretsmanager:PutSecretValue], Resource: !Ref Secrets}
+              - {Effect: Allow, Action: [secretsmanager:PutSecretValue, secretsmanager:GetSecretValue], Resource: !Ref Secrets}
               - {Effect: Allow, Action: [s3:PutObject, s3:DeleteObject, s3:ListBucket, s3:GetObject], Resource: [!Sub "arn:aws:s3:::${FrontendBucket}", !Sub "arn:aws:s3:::${FrontendBucket}/*", !GetAtt Media.Arn, !Sub "${Media.Arn}/*"]}
               - {Effect: Allow, Action: cloudfront:CreateInvalidation, Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistributionId}"}
       Tags: [{Key: Project, Value: Aphelion}]

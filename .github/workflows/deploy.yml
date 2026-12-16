@@ -55,14 +55,16 @@ jobs:
           S_INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
           S_INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
         run: |
+          aws secretsmanager get-secret-value --secret-id aphelion/backend --query SecretString --output text > /tmp/old.json 2>/dev/null || echo "{}" > /tmp/old.json
           python3 - > /tmp/s.json <<'PY'
           import json, os
-          d = {k[2:]: v for k, v in os.environ.items() if k.startswith("S_") and v}
+          d = json.load(open("/tmp/old.json") or "{}")  # keep values set directly in AWS (e.g. DATABASE_URL)
+          d.update({k[2:]: v for k, v in os.environ.items() if k.startswith("S_") and v})
           d.setdefault("INSTAGRAM_USERNAME", "unused"); d.setdefault("INSTAGRAM_PASSWORD", "unused")
           d.setdefault("LLM_PROVIDER", "none"); d.setdefault("YOUTUBE_PRIVACY", "private")
           print(json.dumps(d))
           PY
-          aws secretsmanager put-secret-value --secret-id aphelion/backend --secret-string file:///tmp/s.json >/dev/null; rm /tmp/s.json
+          aws secretsmanager put-secret-value --secret-id aphelion/backend --secret-string file:///tmp/s.json >/dev/null; rm -f /tmp/s.json /tmp/old.json
       - if: steps.gate.outputs.ok == 'true'
         name: Roll Lambda to the new image (skipped until the stack has the function)
         run: |
