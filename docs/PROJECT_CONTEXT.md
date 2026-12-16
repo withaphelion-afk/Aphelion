@@ -107,3 +107,7 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - Cost guard: `infra/oracle/free_guard.py` runs daily and before every deploy; anything outside Always Free is stopped and the run fails (email). Never upgrade the Oracle account to Pay As You Go.
 - Deploy: `.github/workflows/deploy.yml` → SSH to the VM, write `/opt/aphelion/.env` from GitHub secrets, `docker compose up -d --build`.
 - House rule: no AI-tool attribution (no "Claude" trailers/footers) in commits, PRs or docs meant for others.
+
+## Secrets (2026-12-16)
+- Source of truth on the laptop: `secrets.local.env` (git-ignored, mode 600), managed by `scripts/secrets.sh` (fill / set / list / push → GitHub Actions secrets).
+- Decisions: start fresh on the new database (no data migration from AWS); no git history rewrite.
