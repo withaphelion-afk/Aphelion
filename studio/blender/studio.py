@@ -3,11 +3,14 @@ import math
 import bpy
 
 
+EEVEE = "BLENDER_EEVEE" if bpy.app.version >= (5, 0, 0) else "BLENDER_EEVEE_NEXT"  # renamed back in Blender 5
+
+
 def reset(w=1080, h=1920, fps=30, engine="EEVEE"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.resolution_x, s.render.resolution_y, s.render.fps = w, h, fps
-    s.render.engine = "BLENDER_EEVEE_NEXT" if engine == "EEVEE" else "CYCLES"
+    s.render.engine = EEVEE if engine == "EEVEE" else "CYCLES"
     if engine != "EEVEE":
         s.cycles.samples, s.cycles.use_denoising = 32, True
     s.view_settings.view_transform = "AgX"
