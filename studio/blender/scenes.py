@@ -43,11 +43,16 @@ def _studio(shot):
 
 
 def _cast(shot):
-    out = []
+    out = []; tracked = False
     for c in shot.get("characters", [{"look": "ari"}]):
         body, arm = actor(c, shot.get("fps", 30))
         if c.get("xray"):
-            env.xray(body, arm)
+            opt = c["xray"] if isinstance(c["xray"], dict) else {}
+            want = bool(opt.get("organs")) or bool(shot.get("track"))
+            anchors = env.xray(body, arm, organs=want)
+            if anchors and shot.get("track") and not tracked:
+                s = bpy.context.scene; tracked = True
+                env.track(arm, shot["track"], anchors, s.frame_start, s.frame_end)
         out.append((body, arm))
     return out
 
@@ -67,7 +72,7 @@ def _xray(shot):
     """Studio, but every character is x-rayed (darker backdrop so the glow reads)."""
     studio.blue_studio(top=(0.0, 0.02, 0.12), bottom=(0.0, 0.06, 0.25))
     for c in shot.setdefault("characters", [{"look": "ari"}]):
-        c["xray"] = True
+        c["xray"] = c.get("xray") or True
     _cast(shot)
 
 

@@ -1,0 +1,4 @@
+{"scene": "xray", "duration": 6.0,
+ "characters": [{"look": "ari", "y": 0.0, "xray": {"organs": true}, "perform": [["idle_talk", 6.0, "neutral"]]}],
+ "track": {"object": "gum", "path": ["mouth", "throat", "stomach", "intestines"], "start": 0.1, "end": 0.9},
+ "camera": {"frame": "full", "move": "push_in"}}

@@ -43,7 +43,7 @@ def import_bvh(path, fps):
     return src
 
 
-def retarget(target, bvh_path, start=1, frames=None, src_range=None, yaw=None, fps=30, blend=8, face=(0, -1)):
+def retarget(target, bvh_path, start=1, frames=None, src_range=None, yaw=None, fps=30, blend=8, face=(0, -1), damp=None):
     """Bake mocap onto `target` from scene frame `start`. src_range=(a,b) picks part of the clip (frames at scene fps).
     Continuity: the clip starts where the character currently stands (root xy at start-1), turned so it initially
     faces `face` (default: toward the camera, -Y), and blends from the previous pose over `blend` frames."""
@@ -100,7 +100,18 @@ def retarget(target, bvh_path, start=1, frames=None, src_range=None, yaw=None, f
             pb.rotation_quaternion = ref_q[pb.name]
             pb.keyframe_insert("rotation_quaternion", frame=start)
     aw = target.matrix_world.to_quaternion().inverted()  # world → armature space
-    base_loc = None
+    base_loc = None; d_first = {}
+    if damp:  # calm mode: reference = clip-average arm pose, so arms hover near their typical rest, not the first frame
+        acc = {}
+        for i in range(n):
+            scene.frame_set(a0 + i)
+            for t in order:
+                if inv[t][1:] in ("Shldr", "ForeArm", "Hand", "Collar"):
+                    q = _world_rot(src, src.pose.bones[inv[t]]) @ src_rest[inv[t]].inverted()
+                    a_ = acc.setdefault(t, Quaternion((0, 0, 0, 0)))
+                    if a_.dot(q) < 0: q = -q
+                    acc[t] = a_ + q if a_.magnitude else q.copy()
+        d_first = {t: q.normalized() for t, q in acc.items()}
     for i in range(n):
         scene.frame_set(a0 + i)
         s_rot = {s_: _world_rot(src, src.pose.bones[s_]) for s_ in MAP}
@@ -111,6 +122,9 @@ def retarget(target, bvh_path, start=1, frames=None, src_range=None, yaw=None, f
         for t in order:
             pb = target.pose.bones[t]
             delta = s_rot[inv[t]] @ src_rest[inv[t]].inverted()
+            if damp and inv[t][1:] in ("Shldr", "ForeArm", "Hand", "Collar"):  # calm: shrink motion around the first pose
+                d0 = d_first[t]
+                delta = d0.slerp(delta, damp)
             want = aw @ R @ yr @ delta @ yr.inverted() @ tgt_ref[t]
             if prev and i < blend:  # ease out of the previous clip's pose
                 want = prev[t].slerp(want, (i + 1) / (blend + 1))
@@ -152,7 +166,7 @@ def perform(target, plan, fps=30, start=1):
     for action, secs in plan:
         e = LIB[action]; n = max(2, round(secs * fps))
         r = e.get("range", [0, 9999]); rng = (round(r[0] * fps), round(r[1] * fps))
-        f += retarget(target, os.path.join(mocap_root(), e["clip"]), start=f, frames=min(n, rng[1] - rng[0]), src_range=rng, fps=fps)
+        f += retarget(target, os.path.join(mocap_root(), e["clip"]), start=f, frames=min(n, rng[1] - rng[0]), src_range=rng, fps=fps, damp=e.get("damp"))
     return f - 1
 
 

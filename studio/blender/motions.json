@@ -1,7 +1,7 @@
 {
  "_about": "Action → CMU clip (subject/file) + optional [start_s, end_s]. Picked by measured stats + stick-figure audition (2026-12-16). Add actions here; shot lists use the keys.",
  "walk":        {"clip": "15/15_03.bvh", "range": [0.0, 3.4]},
- "idle_talk":   {"clip": "30/30_17.bvh", "range": [0.0, 12.0]},
+ "idle_talk":   {"clip": "137/137_41.bvh", "range": [1.0, 13.0], "damp": 0.7},
  "wave":        {"clip": "82/82_17.bvh", "range": [0.5, 8.0]},
  "shrug":       {"clip": "49/49_12.bvh", "range": [3.0, 7.5]},
  "hands_head":  {"clip": "81/81_10.bvh", "range": [1.5, 9.0]},

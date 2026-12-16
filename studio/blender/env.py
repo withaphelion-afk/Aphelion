@@ -1,6 +1,7 @@
 """Environments beyond the blue studio. All procedural (no downloads), all reusable by any shot."""
 import math, random
 import bpy
+import mathutils
 
 
 def _world(color_fn):
@@ -92,7 +93,7 @@ BONES = {  # rig bone → (radius m, kind)
 SPINE = ["spine05", "spine04", "spine03", "spine02", "spine01", "neck01", "neck02", "neck03"]
 
 
-def xray(body, arm, skin_alpha=0.12, glow=(0.55, 0.85, 1.0)):
+def xray(body, arm, skin_alpha=0.12, glow=(0.55, 0.85, 1.0), organs=False):
     """Turn a built character into an x-ray: see-through skin/clothes with rim glow, bones inside.
     Bones are our own stylised design (capsules, vertebrae, ribs, skull), parented to the rig so they move with the mocap."""
     glass = bpy.data.materials.new("xray_skin"); glass.use_nodes = True; nt = glass.node_tree; nt.nodes.clear()
@@ -147,3 +148,130 @@ def xray(body, arm, skin_alpha=0.12, glow=(0.55, 0.85, 1.0)):
         s = bpy.context.object; s.scale = (0.85, 1.0, 1.05); attach(s, "head")
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, segments=24, ring_count=12, location=(0, 0.02, 0.06))
         j = bpy.context.object; j.scale = (1.1, 0.7, 0.8); attach(j, "head")
+    return organs_build(arm) if organs else {}
+
+
+# ---------- Organs: soft warm glowing stylised anatomy riding the spine/neck bones ----------
+# anchor = (bone, t along bone head→tail, side x, forward) in rest armature space; character faces -Y, own left = +X
+ANCHORS = {
+    "mouth": ("head", 0.30, 0.0, 0.075), "throat": ("neck02", 0.5, 0.0, 0.028), "chest": ("spine01", 0.5, 0.0, 0.035),
+    "stomach": ("spine03", 0.35, 0.05, 0.045), "intestines": ("spine04", 0.5, 0.0, 0.05),
+}
+
+
+def _glow_mat(name, color, strength=2.2):
+    """Same glow family as the skin: facing-weighted emission over transparency, tinted per organ."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    lw = nt.nodes.new("ShaderNodeLayerWeight"); lw.inputs[0].default_value = 0.5
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs[0].default_value = (*color, 1); em.inputs[1].default_value = strength
+    em2 = nt.nodes.new("ShaderNodeEmission"); em2.inputs[0].default_value = (*color, 1); em2.inputs[1].default_value = strength * 0.35
+    mx = nt.nodes.new("ShaderNodeMixShader"); o = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(lw.outputs["Facing"], mx.inputs[0]); nt.links.new(em.outputs[0], mx.inputs[1])  # rim bright (facing=0 → first)
+    nt.links.new(em2.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0])
+    return m
+
+
+def anchor_pos(arm, key):
+    """Anchor in armature (rest) space."""
+    bone, t, x, fwd = ANCHORS[key]
+    b = arm.data.bones[bone]
+    p = b.head_local.lerp(b.tail_local, t)
+    return p + mathutils.Vector((x, -fwd, 0))
+
+
+def organs_build(arm):
+    pb = arm.pose.bones
+    host = {"mouth": "head", "throat": "neck02", "chest": "spine01", "stomach": "spine03", "intestines": "spine04"}
+
+    def to_local(bone, P):  # armature-space point → coords of an object parented to `bone` (origin at bone tail)
+        b = arm.data.bones[bone]; L = (b.tail_local - b.head_local).length
+        return (b.matrix_local @ mathutils.Matrix.Translation((0, L, 0))).inverted() @ mathutils.Vector(P)
+
+    def attach(ob, bone, mat):
+        ob.parent = arm; ob.parent_type = "BONE"; ob.parent_bone = bone
+        ob.data.materials.append(mat); bpy.ops.object.shade_smooth()
+
+    def blob(bone, P, scale, mat, r=1.0):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=24, ring_count=12, location=to_local(bone, P))
+        o = bpy.context.object; o.scale = scale; attach(o, bone, mat); return o
+
+    def tube(bone, pts, rad, mat, cyclic=False):
+        cu = bpy.data.curves.new("organ_tube", "CURVE"); cu.dimensions = "3D"
+        cu.bevel_depth = rad; cu.bevel_resolution = 4; cu.resolution_u = 8
+        sp = cu.splines.new("NURBS" if cyclic else "BEZIER") if False else cu.splines.new("POLY")
+        sp.points.add(len(pts) - 1)
+        for p, q in zip(sp.points, pts):
+            v = to_local(bone, q); p.co = (v.x, v.y, v.z, 1)
+        sp.use_cyclic_u = cyclic; sp.order_u = 4; sp.use_smooth = True
+        ob = bpy.data.objects.new("organ_tube", cu); bpy.context.collection.objects.link(ob)
+        cu.splines[0].type = "NURBS"; cu.splines[0].use_endpoint_u = not cyclic
+        ob.parent = arm; ob.parent_type = "BONE"; ob.parent_bone = bone; ob.data.materials.append(mat)
+        return ob
+
+    A = {k: anchor_pos(arm, k) for k in ANCHORS}
+    V = mathutils.Vector
+    gullet = _glow_mat("organ_throat", (1.0, 0.45, 0.35), 2.4)
+    stom = _glow_mat("organ_stomach", (1.0, 0.62, 0.2), 2.4)
+    gut = _glow_mat("organ_gut", (1.0, 0.4, 0.55), 2.2)
+    lung = _glow_mat("organ_lung", (1.0, 0.5, 0.6), 1.6)
+    heart = _glow_mat("organ_heart", (1.0, 0.1, 0.12), 3.0)
+    # oesophagus: mouth → throat → down behind the lungs to the stomach (hosted on the neck/upper spine)
+    tube("spine01", [A["mouth"], A["mouth"] + V((0, 0.02, -0.07)), A["throat"], A["chest"], A["stomach"] + V((-0.03, 0, 0.05))], 0.011, gullet)
+    # stomach: J-shaped pouch
+    s0 = A["stomach"]
+    blob("spine03", s0, (0.6, 0.5, 0.8), stom, r=0.07)
+    blob("spine03", s0 + V((-0.025, 0, 0.045)), (0.4, 0.4, 0.5), stom, r=0.05)
+    # intestines: zig-zag coil filling the abdomen + colon frame
+    g = A["intestines"]; pts = []
+    rows = 6
+    for i in range(rows):
+        z = g.z + 0.06 - i * 0.026
+        xs = (-0.075, 0.075) if i % 2 == 0 else (0.075, -0.075)
+        pts += [V((g.x + xs[0], g.y, z)), V((g.x + xs[1], g.y, z))]
+    tube("spine04", pts, 0.017, gut)
+    frame = [V((g.x - 0.1, g.y, g.z - 0.1)), V((g.x - 0.1, g.y, g.z + 0.09)), V((g.x + 0.1, g.y, g.z + 0.09)), V((g.x + 0.1, g.y, g.z - 0.1))]
+    tube("spine04", frame, 0.02, _glow_mat("organ_colon", (1.0, 0.3, 0.3), 2.0))
+    # lungs + heart (upper chest)
+    c = A["chest"]
+    for sx in (-1, 1):
+        blob("spine01", c + V((sx * 0.075, 0.03, 0.02)), (0.6, 0.45, 1.25), lung, r=0.065)
+    blob("spine01", c + V((0.03, -0.01, -0.03)), (0.6, 0.55, 0.75), heart, r=0.05)
+    return {k: (host[k], v) for k, v in A.items()}
+
+
+def track(arm, spec, anchors, f0, f1):
+    """Animate a prop along a smooth Catmull-Rom curve through organ anchors; spec = {object, path, start, end}."""
+    loc = []
+    for k in spec["path"]:
+        bone, P = anchors[k]; b = arm.data.bones[bone]; L = (b.tail_local - b.head_local).length
+        loc.append((bone, (b.matrix_local @ mathutils.Matrix.Translation((0, L, 0))).inverted() @ P, L))
+    sc = bpy.context.scene
+    mat = _glow_mat("prop_" + spec["object"], PROPS[spec["object"]]["color"], 6.0)
+    ob = PROPS[spec["object"]]["make"](mat)
+    n = len(loc); a, b = spec.get("start", 0.0), spec.get("end", 1.0)
+
+    def cr(p0, p1, p2, p3, t):
+        return 0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)  # anchors follow the posed bones, so the prop stays inside the body when it leans
+        pts = [arm.matrix_world @ arm.pose.bones[bn].matrix @ mathutils.Matrix.Translation((0, L, 0)) @ v for bn, v, L in loc]
+        u = (f - f0) / max(1, f1 - f0)
+        u = min(1.0, max(0.0, (u - a) / max(1e-6, b - a)))
+        u = u * u * (3 - 2 * u)  # ease in/out
+        x = u * (n - 1); i = min(n - 2, int(x)); t = x - i
+        P = [pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(n - 1, i + 2)]]
+        ob.location = cr(*P, t)
+        ob.keyframe_insert("location", frame=f)
+        sq = 1.0 + 0.12 * math.sin(f * 0.5)  # gentle squish
+        ob.scale = (sq, 1 / sq, sq); ob.keyframe_insert("scale", frame=f)
+    for fc in ob.animation_data.action.fcurves if hasattr(ob.animation_data.action, "fcurves") else []:
+        for k in fc.keyframe_points: k.interpolation = "LINEAR"
+    return ob
+
+
+def _gum(mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, segments=24, ring_count=12)
+    o = bpy.context.object; o.scale = (1.1, 0.9, 0.8); o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o
+
+
+PROPS = {"gum": {"color": (1.0, 0.1, 0.7), "make": _gum}}  # add more props here: name → {color, make(mat) → object}
