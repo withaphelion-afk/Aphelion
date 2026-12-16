@@ -1,6 +1,6 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-15 (v2). Read this first when picking the project back up. Kept in sync per `CLAUDE.md`._
+_Last updated: 2026-12-16. Read this first when picking up work._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
@@ -87,3 +87,6 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 ## Security notes
 - Never paste cloud credentials into chats. Use a read-only role for audits.
 - `API_ACCESS_KEY` is full-privilege for the backend. Keep `studio/.env` and the root `.env` out of git (both are ignored).
+
+## Research (2026-12-16)
+- `studio/research/` collects Shorts stats via YouTube Data API (collect / track / analyze). Data stays local (`studio/research/data/`, gitignored). Findings in `docs/VIRAL_RESEARCH.md`.

@@ -57,3 +57,24 @@ Our demo was text-only on a gradient, its first frame faded in from blank, and i
 4. `learn.py` compares our stats against the benchmarks, then we keep the winners and drop the losers.
 
 **Needs from the owner:** a YouTube Data API key (Google Cloud → APIs → YouTube Data API v3 → API key) in `studio/.env` as `YOUTUBE_API_KEY`, plus a niche/keyword list.
+
+## Sweep 1 findings (2026-12-16, 1,798 Shorts, 16 keywords EN+HI, YouTube Data API)
+Correction: R1 (aNiQ85XLS8c) has only ~1.3k views — not a viral reference. R2 (h1J3rrMjGbQ) has ~646k.
+
+- **Length:** 1M+ winners median 50–60s (not 15s). Small videos skew 40s.
+- **Titles get shorter as views rise:** median 13 words (<100k) → 7–8 (10M+). Hashtag spam drops (73% → 31% → 0%).
+- **Engagement:** likes per 1k views rise with bucket (14.6 → 23.7). Hook quality = likes.
+- **"What if" is the strongest keyword:** median 4.6M views for top results; then science facts 2.8M, "what would happen if" 1.7M, history 1.6M.
+- **Hindi script lags in this sample** (क्या होगा अगर 146k, रोचक तथ्य 27k), but small Hindi/Bengali/Telugu channels hit 1–14M as outliers → open lane, needs strong visuals.
+- **Money facts underperform** (87k median).
+- **Outliers (views ÷ subs > 1000×) prove format beats audience:** tiny channels hit millions with: absurd "What if" scale questions (148 crore Indians in one plane/train), "why does X" everyday mysteries (tanker chain, bridge too short), pop-culture what-ifs (GTA 6, Marvel), history tricks (1000 dummies army).
+- **When (IST, 1M+):** posts cluster 17:00–20:00 (peak 18:00); weekday barely matters (Wed–Sat slightly ahead).
+- **Big-channel template (FactoHolic, 23.8M subs, 8 of top 25):** "What if <cosmic thing>" + 😱, 45–90s, 3D animation, single emoji title.
+
+### Rules for our scripts (→ playbook)
+1. Title ≤ 8 words, one curiosity question, ≤ 1 emoji, ≤ 2 hashtags.
+2. Target 45–60s with a story arc (timeline or escalating stakes).
+3. Prefer "What if…" / "Why does…" with a concrete, absurd scale or Indian angle.
+4. Publish 17:30–18:30 IST.
+
+Re-run: `cd studio && ./research.sh collect && ./research.sh analyze` (needs `YOUTUBE_API_KEY` in `studio/.env`; one sweep ≈ 4.9k of 10k daily units). Growth tracking: `./research.sh track --discover` daily.
