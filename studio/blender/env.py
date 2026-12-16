@@ -33,7 +33,7 @@ def outdoor(time="day", ground="grass"):
                          altitude=50, air_density=1.0, dust_density=1.5).items():
             try: setattr(t, k, v)
             except (AttributeError, TypeError): pass
-        bg = n.new("ShaderNodeBackground"); bg.inputs[1].default_value = 0.25
+        bg = n.new("ShaderNodeBackground"); bg.inputs[1].default_value = 0.12
         l.new(t.outputs[0], bg.inputs[0]); l.new(bg.outputs[0], out.inputs[0])
     _world(sky); _sun(3.5 if time == "day" else 2.0, elev)
     bpy.ops.mesh.primitive_plane_add(size=400); g = bpy.context.object; g.name = "ground"
@@ -57,7 +57,10 @@ def space(earth=True):
         bg = n.new("ShaderNodeBackground"); bg.inputs[1].default_value = 1.2
         l.new(tc.outputs["Generated"], v.inputs["Vector"]); l.new(v.outputs["Distance"], r.inputs[0])
         l.new(r.outputs[0], bg.inputs[0]); l.new(bg.outputs[0], out.inputs[0])
-    _world(stars); _sun(5.0, 10, -60)
+    _world(stars); _sun(5.0, 25, -40)
+    bpy.ops.object.light_add(type="AREA", location=(-2.5, -3, 2)); f = bpy.context.object  # cool fill so faces never go black
+    f.data.energy, f.data.size, f.data.color = 260, 4, (0.6, 0.75, 1.0)
+    f.rotation_euler = (-f.location).to_track_quat("-Z", "Y").to_euler()
     if earth:
         bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64, radius=6, location=(0, 14, -2))
         e = bpy.context.object; e.name = "planet"; bpy.ops.object.shade_smooth()

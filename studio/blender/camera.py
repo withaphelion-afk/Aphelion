@@ -11,8 +11,8 @@ from mathutils import Vector
 
 MOVES = {}
 # how much of the subject fits vertically (m), and where the subject point sits in frame (0 = centre, + = above)
-FRAMES = {"wide": (4.5, 0.0), "full": (2.9, 0.08), "medium": (1.05, -0.12), "closeup": (0.42, -0.08), "macro": (0.16, 0.0)}
-AIM_BONE = {"full": "spine03", "medium": "spine01", "closeup": "head", "macro": "head", "wide": "spine03"}
+FRAMES = {"wide": (4.5, 0.0), "full": (2.9, 0.08), "medium": (1.5, 0.06), "closeup": (0.5, 0.05), "macro": (0.16, 0.0)}
+AIM_BONE = {"full": "spine03", "medium": "neck01", "closeup": "head", "macro": "head", "wide": "spine03"}
 
 
 def move(name):
@@ -31,7 +31,7 @@ def _subject_points(o, a, b):
     obj = scene.objects.get(on) if on else None
     frame = o.get("frame", "full")
     bone = on if (arm and on and on in arm.pose.bones) else AIM_BONE.get(frame, "spine03")
-    pts = []
+    pts, spread = [], []
     for f in range(a, b + 1):
         scene.frame_set(f)
         if obj is not None:
@@ -42,9 +42,11 @@ def _subject_points(o, a, b):
                 pb = ar.pose.bones[bone]
                 ps.append(ar.matrix_world @ ((pb.head + pb.tail) / 2 if frame in ("closeup", "macro") else pb.head))
             p = sum(ps, Vector()) / len(ps)
+            spread.append(max((abs(a.x - b.x) for a in ps for b in ps), default=0.0))
         else:
             p = Vector(o.get("target", (0, 0, 1.0)))
         pts.append(p)
+    o["_spread"] = max(spread, default=0.0)  # widest gap between characters → frame must fit all of them
     k = o.get("smooth", 12)  # frames; bigger = calmer camera
     out = []
     for i in range(len(pts)):
@@ -70,6 +72,9 @@ def setup(o, a, b):
     size, bias = FRAMES[frame]
     dist0 = (size / 2) / math.tan(_vfov(cam) / 2)
     pts = _subject_points(o, a, b)
+    if o.get("_spread"):  # 9:16 frame is narrow: make sure every character fits horizontally (+0.9 m for arms)
+        size = max(size, (o["_spread"] + 0.9) * 16 / 9)
+        dist0 = (size / 2) / math.tan(_vfov(cam) / 2)
     ang, tilt = math.radians(o.get("angle", 0)), math.radians(o.get("tilt", 6))
     mv = MOVES[o.get("move", "static")]
     for i, f in enumerate(range(a, b + 1)):
