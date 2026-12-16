@@ -1,0 +1,1 @@
+{"scene": "space", "characters": [{"look": "ari", "perform": [["idle_talk", 3.0, "thinking"]]}], "camera": {"frame": "medium", "move": "push_in", "angle": 20}}

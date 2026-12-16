@@ -1,0 +1,2 @@
+{"scene": "versus", "characters": [{"look": "ari", "perform": [["shrug", 3.0, "worried"]]}, {"look": "mira", "perform": [["wave", 3.0, "big_smile"]]}],
+ "camera": {"frame": "full", "move": "static"}}

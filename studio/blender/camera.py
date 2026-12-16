@@ -26,7 +26,8 @@ def _subject_points(o, a, b):
     """World positions of the follow point for frames a..b (smoothed)."""
     scene = bpy.context.scene
     on = o.get("on")
-    arm = next((x for x in scene.objects if x.type == "ARMATURE"), None)
+    arms = [x for x in scene.objects if x.type == "ARMATURE"]
+    arm = arms[0] if arms else None
     obj = scene.objects.get(on) if on else None
     frame = o.get("frame", "full")
     bone = on if (arm and on and on in arm.pose.bones) else AIM_BONE.get(frame, "spine03")
@@ -36,8 +37,11 @@ def _subject_points(o, a, b):
         if obj is not None:
             p = obj.matrix_world.translation.copy()
         elif arm is not None and bone in arm.pose.bones:
-            pb = arm.pose.bones[bone]
-            p = arm.matrix_world @ ((pb.head + pb.tail) / 2 if frame in ("closeup", "macro") else pb.head)
+            ps = []  # several characters (versus/crowd) → frame their centre
+            for ar in arms:
+                pb = ar.pose.bones[bone]
+                ps.append(ar.matrix_world @ ((pb.head + pb.tail) / 2 if frame in ("closeup", "macro") else pb.head))
+            p = sum(ps, Vector()) / len(ps)
         else:
             p = Vector(o.get("target", (0, 0, 1.0)))
         pts.append(p)

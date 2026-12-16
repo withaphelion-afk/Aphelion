@@ -1,0 +1,2 @@
+{"scene": "xray", "characters": [{"look": "ari", "y": 0.0, "perform": [["idle_talk", 1.5, "neutral"], ["hand_mouth", 1.5, "worried"]]}],
+ "camera": {"frame": "full", "move": "push_in"}}

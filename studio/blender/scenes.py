@@ -7,6 +7,7 @@ import character
 import camera as cam
 import face
 import motion
+import env
 
 SCENES = {}
 
@@ -38,9 +39,46 @@ def actor(c, fps):
 
 @scene("studio")
 def _studio(shot):
-    studio.blue_studio()
+    studio.blue_studio(); _cast(shot)
+
+
+def _cast(shot):
+    out = []
     for c in shot.get("characters", [{"look": "ari"}]):
-        actor(c, shot.get("fps", 30))
+        body, arm = actor(c, shot.get("fps", 30))
+        if c.get("xray"):
+            env.xray(body, arm)
+        out.append((body, arm))
+    return out
+
+
+@scene("outdoor")
+def _outdoor(shot):
+    env.outdoor(shot.get("time", "day"), shot.get("ground", "grass")); _cast(shot)
+
+
+@scene("space")
+def _space(shot):
+    env.space(shot.get("earth", True)); _cast(shot)
+
+
+@scene("xray")
+def _xray(shot):
+    """Studio, but every character is x-rayed (darker backdrop so the glow reads)."""
+    studio.blue_studio(top=(0.0, 0.02, 0.12), bottom=(0.0, 0.06, 0.25))
+    for c in shot.setdefault("characters", [{"look": "ari"}]):
+        c["xray"] = True
+    _cast(shot)
+
+
+@scene("versus")
+def _versus(shot):
+    """Two characters side by side (left vs right), split backdrop tint."""
+    studio.blue_studio()
+    cs = shot.setdefault("characters", [{"look": "ari"}, {"look": "mira"}])
+    for c, x in zip(cs, (-0.55, 0.55)):
+        c.setdefault("x", x)
+    _cast(shot)
 
 
 def build(shot):
