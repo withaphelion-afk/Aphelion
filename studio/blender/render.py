@@ -14,13 +14,19 @@ ap.add_argument("--shot", required=True)
 ap.add_argument("--quality", default="draft", choices=list(quality.PRESETS))
 ap.add_argument("--out", required=True)
 ap.add_argument("--check", type=int, default=0, help="render only N evenly spaced frames")
+ap.add_argument("--blend", help="cache file: reuse the built scene across chunks (skips ~90 s rebuild)")
 ap.add_argument("--range", help="lo-hi: render only this frame chunk (parallel workers)")
 ap.add_argument("--engine", default=None, choices=[None, "EEVEE", "CYCLES"])
 a = ap.parse_args(argv)
 
 shot = json.load(open(a.shot))
 t0 = time.time()
-scene = scenes.build(shot)
+if a.blend and os.path.exists(a.blend):
+    bpy.ops.wm.open_mainfile(filepath=a.blend)
+else:
+    scenes.build(shot)
+    if a.blend:
+        bpy.ops.wm.save_as_mainfile(filepath=a.blend, compress=True)
 info = quality.apply(a.quality, a.engine or shot.get("engine"))  # shots needing refraction (x-ray/glass) set "engine": "CYCLES"
 os.makedirs(a.out, exist_ok=True)
 s = bpy.context.scene

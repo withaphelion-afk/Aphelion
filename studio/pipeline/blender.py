@@ -33,8 +33,11 @@ def render(shot: Path, out: Path, quality="draft", check=0, engine=None, fps=30,
         cmd += ["--check", str(check)]
     if engine:
         cmd += ["--engine", engine]
+    bl = out / "scene.blend"
+    if bl.exists() and bl.stat().st_mtime < max(Path(shot).stat().st_mtime, max(p.stat().st_mtime for p in KIT.glob("*.py"))):
+        bl.unlink()  # shot or kit changed → rebuild
     if frame_range:
-        cmd += ["--range", f"{frame_range[0]}-{frame_range[1]}"]
+        cmd += ["--range", f"{frame_range[0]}-{frame_range[1]}", "--blend", str(out / "scene.blend")]
     t = time.time()
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log = []
