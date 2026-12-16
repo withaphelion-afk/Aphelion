@@ -46,6 +46,14 @@ jobs:
           S_YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           S_YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           S_YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          S_CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+          S_TIMEZONE: ${{ secrets.TIMEZONE }}
+          S_LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
+          S_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          S_NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
+          S_NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
+          S_INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
+          S_INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
         run: |
           python3 - > /tmp/s.json <<'PY'
           import json, os
@@ -73,7 +81,9 @@ jobs:
         with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
       - if: steps.gate.outputs.ok == 'true'
         working-directory: frontend
-        env: {VITE_API_URL: "${{ secrets.VITE_API_URL }}"}
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
         run: npm ci --no-audit --no-fund && npm run build
       - if: steps.gate.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@v4
