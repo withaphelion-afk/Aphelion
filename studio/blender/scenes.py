@@ -51,4 +51,5 @@ def build(shot):
     s.frame_start, s.frame_end = 1, max(2, round((shot.get("duration") or plan_len or 3.0) * fps))
     SCENES[shot.get("scene", "studio")](shot)
     cam.setup(shot.get("camera", {}), s.frame_start, s.frame_end)
+    s.frame_set(s.frame_start)
     return s
