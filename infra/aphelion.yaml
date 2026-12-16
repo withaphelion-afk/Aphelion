@@ -1,0 +1,118 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Aphelion serverless backend: Lambda (container) + Function URL + EventBridge clock + S3 media
+  + GitHub OIDC deploy role scoped to these resources. Create once in the console; GitHub deploys after.
+Parameters:
+  GitHubRepo: {Type: String, Default: withaphelion-afk/Aphelion}
+  ImageUri: {Type: String, Default: "", Description: "Leave EMPTY on first create. After the deploy workflow pushes the first image, update the stack with <RepoUri>:latest"}
+  TickSecret: {Type: String, NoEcho: true, Description: "random string; the clock must carry it"}
+  FrontendBucket: {Type: String, Default: aphelion-frontend}
+  FrontendDistributionId: {Type: String, Description: "CloudFront distribution of the website"}
+  GitHubOidcProviderArn: {Type: String, Default: "", Description: "existing token.actions.githubusercontent.com provider ARN (leave empty to create one)"}
+Conditions:
+  MakeOidc: !Equals [!Ref GitHubOidcProviderArn, ""]
+  HasImage: !Not [!Equals [!Ref ImageUri, ""]]
+Resources:
+  Repo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: aphelion-backend
+      LifecyclePolicy: {LifecyclePolicyText: '{"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'}
+      Tags: [{Key: Project, Value: Aphelion}]
+  Media:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration:
+        Rules: [{Id: frames, Status: Enabled, Prefix: frames/, ExpirationInDays: 3}]
+      Tags: [{Key: Project, Value: Aphelion}]
+  Secrets:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: aphelion/backend
+      Description: "App env (DATABASE_URL, SECRET_KEY, ...). Filled by the deploy workflow from GitHub secrets."
+      SecretString: "{}"
+      Tags: [{Key: Project, Value: Aphelion}]
+  FnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+      Policies:
+        - PolicyName: app
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket], Resource: [!GetAtt Media.Arn, !Sub "${Media.Arn}/*"]}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref Secrets}
+      Tags: [{Key: Project, Value: Aphelion}]
+  Fn:
+    Condition: HasImage
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: aphelion-backend
+      PackageType: Image
+      Code: {ImageUri: !Ref ImageUri}
+      Role: !GetAtt FnRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      Architectures: [x86_64]
+      Environment:
+        Variables: {MEDIA_BUCKET: !Ref Media, TICK_SECRET: !Ref TickSecret, APP_SECRET_ID: !Ref Secrets}
+      Tags: [{Key: Project, Value: Aphelion}]
+  FnUrl:
+    Condition: HasImage
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Fn, AuthType: NONE, InvokeMode: BUFFERED}
+  FnUrlPublic:
+    Condition: HasImage
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Fn, Action: lambda:InvokeFunctionUrl, Principal: "*", FunctionUrlAuthType: NONE}
+  Clock:
+    Condition: HasImage
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "Aphelion scheduler tick: publish due posts"
+      ScheduleExpression: rate(5 minutes)
+      Targets:
+        - Id: tick
+          Arn: !GetAtt Fn.Arn
+          Input: !Sub '{"tick_secret": "${TickSecret}"}'
+  ClockPermission:
+    Condition: HasImage
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Fn, Action: lambda:InvokeFunction, Principal: events.amazonaws.com, SourceArn: !GetAtt Clock.Arn}
+  Oidc:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aphelion-github-deploy
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !If [MakeOidc, !Ref Oidc, !Ref GitHubOidcProviderArn]}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals: {"token.actions.githubusercontent.com:aud": sts.amazonaws.com}
+              StringLike: {"token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubRepo}:ref:refs/heads/main"}
+      Policies:
+        - PolicyName: deploy-aphelion-only
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: "*"}
+              - {Effect: Allow, Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage], Resource: !GetAtt Repo.Arn}
+              - {Effect: Allow, Action: [lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration, lambda:GetFunction, lambda:GetFunctionConfiguration], Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aphelion-backend"}
+              - {Effect: Allow, Action: [secretsmanager:PutSecretValue], Resource: !Ref Secrets}
+              - {Effect: Allow, Action: [s3:PutObject, s3:DeleteObject, s3:ListBucket, s3:GetObject], Resource: [!Sub "arn:aws:s3:::${FrontendBucket}", !Sub "arn:aws:s3:::${FrontendBucket}/*", !GetAtt Media.Arn, !Sub "${Media.Arn}/*"]}
+              - {Effect: Allow, Action: cloudfront:CreateInvalidation, Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistributionId}"}
+      Tags: [{Key: Project, Value: Aphelion}]
+Outputs:
+  FunctionUrl: {Condition: HasImage, Value: !GetAtt FnUrl.FunctionUrl, Description: "Point the API CloudFront origin here"}
+  DeployRoleArn: {Value: !GetAtt DeployRole.Arn, Description: "GitHub secret AWS_DEPLOY_ROLE_ARN"}
+  RepoUri: {Value: !GetAtt Repo.RepositoryUri}
+  MediaBucket: {Value: !Ref Media}

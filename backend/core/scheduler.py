@@ -43,6 +43,12 @@ class SmartScheduler:
             # Restore jobs from database
             self._restore_scheduled_jobs()
 
+            # Serverless (SCHEDULER_MODE=external): no background thread; an external
+            # clock (EventBridge → /events) calls run_due() instead.
+            if self.settings.scheduler_mode == "external":
+                self._initialized = True
+                return
+
             # Start scheduler
             if not self.scheduler.running:
                 self.scheduler.start()
@@ -120,6 +126,46 @@ class SmartScheduler:
         finally:
             if db is not None:
                 db.close()
+
+    def run_due(self, now: Optional[datetime] = None) -> dict:
+        """Publish every scheduled post that is due (serverless clock tick).
+
+        Each post is claimed with an atomic scheduled→queued update first, so two
+        overlapping ticks can never publish the same post twice. Posts past the
+        grace window are failed exactly like a restart would fail them."""
+        grace = timedelta(seconds=self.settings.scheduler_misfire_grace_seconds)
+        published, expired, db = 0, 0, None
+        try:
+            db = get_session()
+            due = []
+            for post in db.query(Post).filter(Post.status == PostStatus.SCHEDULED).all():
+                if not post.scheduled_time:
+                    continue
+                tz = self._post_timezone(post)
+                late_by = (now or datetime.now(tz)).astimezone(tz) - self._as_aware(post.scheduled_time, tz)
+                if late_by < timedelta(0):
+                    continue
+                if late_by > grace:
+                    post.mark_as_failed(
+                        f"Missed its scheduled time by {self._humanise(late_by)} "
+                        f"(past the {self._humanise(grace)} grace window). Reschedule it to publish."
+                    )
+                    expired += 1
+                    continue
+                due.append((post.id, post.user_id))
+            db.commit()
+            for post_id, user_id in due:
+                claimed = db.query(Post).filter(Post.id == post_id, Post.status == PostStatus.SCHEDULED).update(
+                    {Post.status: PostStatus.QUEUED}, synchronize_session=False)
+                db.commit()
+                if claimed:
+                    self._post_job_callback(user_id, post_id)
+                    published += 1
+        finally:
+            if db is not None:
+                db.close()
+        logger.info(f"⏰ tick: {published} published, {expired} expired")
+        return {"published": published, "expired": expired}
 
     def _post_timezone(self, post: Post):
         """The timezone `post.scheduled_time` was written in."""

@@ -196,3 +196,41 @@ def test_a_post_missing_its_job_id_is_reported_not_skipped(db, scheduler, caplog
 
     assert scheduler.armed == []
     assert any(str(post.id) in record.message for record in caplog.records)
+
+
+# ---------- serverless clock (SCHEDULER_MODE=external, EventBridge → /events) ----------
+
+def test_run_due_publishes_due_posts_once(db, scheduler, monkeypatch):
+    due = make_scheduled_post(db, local_now() - timedelta(minutes=2))
+    later = make_scheduled_post(db, local_now() + timedelta(hours=1))
+    calls = []
+    monkeypatch.setattr(scheduler, "_post_job_callback", lambda u, p: calls.append(p))
+
+    assert scheduler.run_due()["published"] == 1
+    assert calls == [due.id]
+    assert scheduler.run_due()["published"] == 0, "a claimed post must never publish twice"
+    db.refresh(later)
+    assert status_of(later) == "scheduled"
+
+
+def test_run_due_fails_posts_past_grace(db, scheduler, monkeypatch):
+    old = make_scheduled_post(db, local_now() - timedelta(days=3))
+    monkeypatch.setattr(scheduler, "_post_job_callback", lambda u, p: None)
+    assert scheduler.run_due()["expired"] == 1
+    db.refresh(old)
+    assert status_of(old) == "failed"
+
+
+def test_events_route_requires_tick_secret(monkeypatch):
+    monkeypatch.setenv("TICK_SECRET", "s3cret")
+    from backend.utils import config
+    config.get_settings.cache_clear() if hasattr(config.get_settings, "cache_clear") else None
+    from flask import Flask
+    from backend.api.internal_routes import internal_bp
+    import backend.core.scheduler as sch
+    app = Flask(__name__); app.register_blueprint(internal_bp)
+    monkeypatch.setattr(sch, "get_scheduler", lambda: type("S", (), {"run_due": lambda self: {"published": 0, "expired": 0}})())
+    c = app.test_client()
+    assert c.post("/events", json={}).status_code == 403
+    assert c.post("/events", json={"tick_secret": "wrong"}).status_code == 403
+    assert c.post("/events", json={"tick_secret": "s3cret"}).status_code == 200
