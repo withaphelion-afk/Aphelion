@@ -24,7 +24,7 @@ fi
 SUB=$(q network subnet list -c "$C" --vcn-id "$V" --display-name aphelion-subnet --query 'data[0].id')
 echo "▶ image"
 IMG=$(q compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape VM.Standard.A1.Flex --sort-by TIMECREATED --query 'data[0].id')
-[ -f ~/aphelion_key ] || ssh-keygen -t ed25519 -f ~/aphelion_key -N "" -q
+[ -f ~/aphelion_key ] || ssh-keygen -t rsa -b 4096 -m PEM -f ~/aphelion_key -N "" -q || { echo "could not create SSH key"; exit 1; }
 curl -fsSL https://raw.githubusercontent.com/withaphelion-afk/Aphelion/main/infra/oracle/cloud-init.sh -o ~/cloud-init.sh
 I=$(q compute instance list -c "$C" --display-name aphelion --lifecycle-state RUNNING --query 'data[0].id')
 if [ -z "$I" ] || [ "$I" = "null" ]; then
