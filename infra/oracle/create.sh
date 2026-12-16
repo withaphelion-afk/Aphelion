@@ -4,7 +4,7 @@
 # Creates ONLY Always Free resources: network, 1 ARM server (4 OCPU / 24 GB / 100 GB disk), and a 1-unit
 # budget alert. Safe to re-run: reuses what exists. Hard limits are checked before anything is created.
 set -euo pipefail
-OCPUS=4; MEM=24; DISK=100; EMAIL="${ALERT_EMAIL:-sakshamgagneja2015@gmail.com}"
+OCPUS=${OCPUS:-4}; MEM=${MEM:-24}; DISK=${DISK:-100}; EMAIL="${ALERT_EMAIL:-sakshamgagneja2015@gmail.com}"
 [ $OCPUS -le 4 ] && [ $MEM -le 24 ] && [ $DISK -le 200 ] || { echo "REFUSED: outside Always Free"; exit 1; }
 C="${OCI_TENANCY:-ocid1.tenancy.oc1..aaaaaaaa5cekvfzfy7he54svrxhgiomurdjwnrga4a4xwasr5m6ssw2kwnpq}"
 q(){ oci "$@" --raw-output 2>/dev/null; }
@@ -39,6 +39,7 @@ if [ -z "$I" ] || [ "$I" = "null" ]; then
     done
     echo "  out of capacity, retry $try/60 in 60 s"; sleep 60
   done
+  [ -n "$I" ] && [ "${I#ocid1.instance}" != "$I" ] || { echo "Still no ARM capacity. Re-run later, or smaller: OCPUS=2 MEM=12 bash create.sh"; exit 1; }
 fi
 IP=$(q compute instance list-vnics --instance-id "$I" --query 'data[0]."public-ip"')
 echo "▶ budget alert (emails you if any cost ever appears)"
