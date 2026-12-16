@@ -1,0 +1,27 @@
+# Video design rules (from viral Shorts frames)
+
+Source: `studio/research/frames.py` contact sheets (thumbnail plus the frames at 25/50/75%) of the top 24 Shorts by views and the top 24 outliers (views ÷ subs > 300×), 2026-12-16.
+Re-run: `cd studio && ./research.sh frames --set outliers`. One sheet covers 6 videos, which is cheap to review.
+
+## What every winner does
+1. **Full-bleed picture every second.** There are no plain backgrounds: real footage, 3D, or a cartoon scene fills 100% of the 9:16 frame.
+2. **A new shot every 1.5–3s.** All 4 sampled frames differ in almost every video.
+3. **Captions of 1–3 words, ALL CAPS, heavy sans, white with a black stroke.** One keyword is coloured (yellow, or red/orange). They sit at **~65–75% of the height** (lower middle), not at the bottom edge.
+4. **Big number callouts:** a huge italic yellow stat ("108 KM/H → 0 INSTANTLY", "≈ 4 KG OF TNT"), each one a payoff.
+5. **HUD and annotations:** timer chips ("10 sec"), gauges ("IN YOUR ARM 16.3 MJ"), **red arrows**, highlight circles and **pill labels** (red rounded "PROLOGUE ONLY"). These make it feel like a game or an explainer.
+6. **The thumbnail frame is a title card:** the question in big two-tone text at the top ("WHAT IF LUCIA / MEETS JASON EARLY?") plus a "?" icon or an arrow.
+7. **A persistent question header** at the top in two-tone text, kept on screen for the whole video in explainer formats ("HOW DOES MAGNETIC FIELD FORM?").
+8. **A recurring character.** Simple cartoon stick characters (round head, dot eyes, one prop) carry 4 of the top 12 outliers (money, history, bridge, war). Emoji-faced objects (smiling planets, angry teeth) are common too. They're cheap, reusable and brandable.
+9. **A face-cam host** (FactoHolic) is the big-channel style. We skip it: we're faceless.
+
+## What we build (reusable components, so Claude only fills JSON)
+| Component | Rule it serves |
+|---|---|
+| `Bleed`: image/footage layer with Ken Burns, parallax, cut every 1.5–3s | 1, 2 |
+| `Punch` captions: 1–3 words, caps, stroke, keyword colour, y≈70% | 3 |
+| `BigStat`: huge italic number with an arrow ("→ 0") | 4 |
+| `Hud`: timer chip, gauge bar, pill label, arrow, circle highlight | 5 |
+| `TitleCard` frame 0 plus `Header` (persistent question) | 6, 7 |
+| `Mascot`: SVG character rig (expressions, props, poses) plus emoji-faced objects | 8 |
+
+Visual sources (free): Pexels/Pixabay footage, Cloudflare Workers AI / Pollinations images, and our own SVG mascot.
