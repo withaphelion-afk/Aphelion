@@ -1,55 +1,45 @@
-# Auto-deploy on every merge to main: backend → Lambda (container), website → S3 + CloudFront.
-# Needs the infra/aphelion.yaml stack + these GitHub secrets (Settings → Secrets → Actions):
-#   AWS_DEPLOY_ROLE_ARN, FRONTEND_DISTRIBUTION_ID, VITE_API_URL,
-#   app settings copied into Secrets Manager: DATABASE_URL SECRET_KEY API_ACCESS_KEY ENCRYPTION_KEY
-#   CLERK_SECRET_KEY CLERK_PUBLISHABLE_KEY LINKEDIN_CLIENT_ID LINKEDIN_CLIENT_SECRET YOUTUBE_CLIENT_ID
-#   YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN (missing ones are simply skipped). No AWS keys anywhere.
+# Auto-deploy to the Oracle Always Free server on every merge to main, plus a daily free-tier guard.
+# GitHub secrets: ORACLE_HOST (public IP), ORACLE_SSH_KEY (private key for user ubuntu),
+#   OCI_TENANCY OCI_USER OCI_FINGERPRINT OCI_KEY (API key, for the cost guard), and the app settings
+#   (DATABASE_URL SECRET_KEY API_ACCESS_KEY ENCRYPTION_KEY CLERK_SECRET_KEY VITE_CLERK_PUBLISHABLE_KEY ...).
 name: Deploy
 on:
   push: {branches: [main]}
   workflow_dispatch:
-permissions: {id-token: write, contents: read}
+  schedule: [{cron: "17 3 * * *"}]   # daily cost guard
 concurrency: {group: deploy, cancel-in-progress: false}
-env: {AWS_REGION: ap-south-1, FRONTEND_BUCKET: aphelion-frontend-888150388431}
 jobs:
-  backend:
+  guard:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: gate
-        run: echo "ok=${{ secrets.AWS_DEPLOY_ROLE_ARN != '' }}" >> "$GITHUB_OUTPUT"
-      - name: Show OIDC identity (not secret; for the AWS trust rule)
-        run: |
-          T=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | python3 -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          echo "$T" | cut -d. -f2 | python3 -c "import sys,base64,json;p=sys.stdin.read().strip();p+='='*(-len(p)%4);d=json.loads(base64.urlsafe_b64decode(p));print('SUB=',d['sub']);print('AUD=',d['aud'])"
-      - if: steps.gate.outputs.ok == 'true'
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - if: steps.gate.outputs.ok == 'true'
-        name: Build + push image
-        run: |
-          ACC=$(aws sts get-caller-identity --query Account --output text)
-          REPO=$ACC.dkr.ecr.$AWS_REGION.amazonaws.com/aphelion-backend
-          aws ecr get-login-password | docker login -u AWS --password-stdin $ACC.dkr.ecr.$AWS_REGION.amazonaws.com
-          docker build -f Dockerfile.lambda -t $REPO:${GITHUB_SHA::12} -t $REPO:latest .
-          docker push -q $REPO:${GITHUB_SHA::12}; docker push -q $REPO:latest
-          echo "IMAGE=$REPO:${GITHUB_SHA::12}" >> "$GITHUB_ENV"
-      - if: steps.gate.outputs.ok == 'true'
-        name: Sync app settings → Secrets Manager
+      - id: g
+        run: echo "ok=${{ secrets.OCI_KEY != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.g.outputs.ok == 'true'
+        name: Free-tier guard (stops anything outside Always Free; fails the run so you get an email)
+        env:
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: ap-mumbai-1
+        run: pip install -q oci && python infra/oracle/free_guard.py
+  deploy:
+    needs: guard
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - id: g
+        run: echo "ok=${{ secrets.ORACLE_HOST != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.g.outputs.ok == 'true'
+        name: Write app settings (never printed)
         env:
           S_DATABASE_URL: ${{ secrets.DATABASE_URL }}
           S_SECRET_KEY: ${{ secrets.SECRET_KEY }}
           S_API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
           S_ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
           S_CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          S_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
-          S_LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
-          S_LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
-          S_YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          S_YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          S_YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          S_VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
           S_CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
           S_TIMEZONE: ${{ secrets.TIMEZONE }}
           S_LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
@@ -58,49 +48,20 @@ jobs:
           S_NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
           S_INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
           S_INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
+          S_YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          S_YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          S_YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: |
-          aws secretsmanager get-secret-value --secret-id aphelion/backend --query SecretString --output text > /tmp/old.json 2>/dev/null || echo "{}" > /tmp/old.json
-          python3 - > /tmp/s.json <<'PY'
-          import json, os
-          d = json.load(open("/tmp/old.json") or "{}")  # keep values set directly in AWS (e.g. DATABASE_URL)
-          d.update({k[2:]: v for k, v in os.environ.items() if k.startswith("S_") and v})
-          d.setdefault("INSTAGRAM_USERNAME", "unused"); d.setdefault("INSTAGRAM_PASSWORD", "unused")
-          d.setdefault("LLM_PROVIDER", "none"); d.setdefault("YOUTUBE_PRIVACY", "private")
-          print(json.dumps(d))
-          PY
-          aws secretsmanager put-secret-value --secret-id aphelion/backend --secret-string file:///tmp/s.json >/dev/null; rm -f /tmp/s.json /tmp/old.json
-      - if: steps.gate.outputs.ok == 'true'
-        name: Roll Lambda to the new image (skipped until the stack has the function)
+          umask 077
+          python3 -c "import os;[print(f'{k[2:]}={v}') for k,v in os.environ.items() if k.startswith('S_') and v]" > app.env
+          printf 'INSTAGRAM_USERNAME=unused\nINSTAGRAM_PASSWORD=unused\nYOUTUBE_PRIVACY=private\nFLASK_ENV=production\n' | while IFS= read -r l; do grep -q "^${l%%=*}=" app.env || echo "$l" >> app.env; done
+          printf '%s\n' "${{ secrets.ORACLE_SSH_KEY }}" > key && chmod 600 key
+      - if: steps.g.outputs.ok == 'true'
+        name: Ship + restart
         run: |
-          if aws lambda get-function --function-name aphelion-backend >/dev/null 2>&1; then
-            aws lambda update-function-code --function-name aphelion-backend --image-uri "$IMAGE" >/dev/null
-            aws lambda wait function-updated --function-name aphelion-backend && echo "deployed $IMAGE"
-          else echo "::notice::Image pushed. Update the CloudFormation stack with ImageUri=<repo>:latest to create the function."; fi
-  frontend:
-    # Off until cutover: set repo variable FRONTEND_LIVE=true (Settings → Variables) when the API points at Lambda.
-    if: vars.FRONTEND_LIVE == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - id: gate
-        run: echo "ok=${{ secrets.AWS_DEPLOY_ROLE_ARN != '' }}" >> "$GITHUB_OUTPUT"
-      - if: steps.gate.outputs.ok == 'true'
-        uses: actions/setup-node@v4
-        with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - if: steps.gate.outputs.ok == 'true'
-        working-directory: frontend
-        env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-        run: npm ci --no-audit --no-fund && npm run build
-      - if: steps.gate.outputs.ok == 'true'
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - if: steps.gate.outputs.ok == 'true'
-        name: Upload + invalidate
-        run: |
-          aws s3 sync frontend/dist s3://$FRONTEND_BUCKET/ --delete --cache-control "public,max-age=31536000,immutable" --exclude index.html
-          aws s3 cp frontend/dist/index.html s3://$FRONTEND_BUCKET/index.html --cache-control "no-cache"
-          aws cloudfront create-invalidation --distribution-id ${{ secrets.FRONTEND_DISTRIBUTION_ID }} --paths "/index.html" "/" >/dev/null
+          H=ubuntu@${{ secrets.ORACLE_HOST }}; O="-i key -o StrictHostKeyChecking=accept-new"
+          scp $O app.env $H:/opt/aphelion/.env
+          ssh $O $H "grep -q '^SITE=' /opt/aphelion/app/infra/oracle/.env 2>/dev/null; cd /opt/aphelion/app/infra/oracle && (grep -v '^VITE_CLERK' .env 2>/dev/null; grep '^VITE_CLERK_PUBLISHABLE_KEY=' /opt/aphelion/.env) > .env.new && mv .env.new .env"
+          ssh $O $H 'cd /opt/aphelion/app && git fetch -q origin main && git reset -q --hard origin/main && cd infra/oracle && docker compose up -d --build && docker image prune -f >/dev/null'
+          rm -f key app.env
+          sleep 20; curl -fsS https://$(echo ${{ secrets.ORACLE_HOST }} | tr . -).sslip.io/health

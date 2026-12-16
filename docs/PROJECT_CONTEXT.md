@@ -1,6 +1,6 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-16 (3D scene kit, parallel rendering, film pipeline). Read this first when picking up work._
+_Last updated: 2026-12-16 (hosting moved to Oracle Always Free). Read this first when picking up work._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
@@ -99,3 +99,11 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - **3D Phase 3 (2026-12-16, in progress):** `camera.py` = auto-framing follow camera (frame: wide/full/medium/closeup/macro; move: static/push_in/pull_out/orbit/rise/crash_zoom/handheld; real DOF on close framings; frames several characters together). `env.py` = procedural environments (outdoor sky+ground, space+planet) and the x-ray look (glass skin + our own glowing skeleton riding the rig). Scenes: studio, xray, outdoor, space, versus. Samples: `data/shots/kit_*.json`.
 - **Rendering speed (decided 2026-12-16):** no 4K; master = crisp 1080x1920. Final = path traced (Cycles) with denoiser, adaptive sampling and persistent data; Eevee ray-traced is the fast option for studio shots (A/B to confirm). A shot can force `"engine": "CYCLES"`. Frames render in resumable chunks (`pipeline/chunks.py`) so one video can split across machines: laptop GPU + free GitHub Actions (`.github/workflows/render.yml`, 20 runners) + free Kaggle GPU (planned). Target: 10 videos/day at $0.
 - **3D Phase 5 (2026-12-16, built, untested end to end):** `prompts/film.md` (Claude writes a ~1 KB shot list from the kit only) → `pipeline/film.py` (validate → voice per shot → voice-led shot timing → Blender per shot, cached by content hash → concat → calm word-timed ASS captions + labels → foley cues + ducked music → MP4 + post meta). Proof spec: `data/films/gum.json`. Sound kit (`studio/audio/`) is built by Phase 4.
+
+## Hosting decision (2026-12-16): Oracle Always Free, no AWS
+- AWS access is gone. `infra/aphelion.yaml` (CloudFormation) and the `aphelion` stack + EC2 remain in AWS account 888150388431 until someone with access deletes them (~$8.5/mo for EC2 until then).
+- New target, $0: one Oracle Always Free ARM VM (Mumbai, ≤4 OCPU / 24 GB / 200 GB) runs API + website (one Docker image, same origin) behind Caddy with free HTTPS on `<ip-dashes>.sslip.io` (`infra/oracle/`). APScheduler runs in-process (`SCHEDULER_MODE=thread`).
+- Database: Supabase free Postgres (project `aphelion`, ap-south-1, transaction pooler). Rendering: Kaggle GPU + GitHub Actions + laptop.
+- Cost guard: `infra/oracle/free_guard.py` runs daily and before every deploy; anything outside Always Free is stopped and the run fails (email). Never upgrade the Oracle account to Pay As You Go.
+- Deploy: `.github/workflows/deploy.yml` → SSH to the VM, write `/opt/aphelion/.env` from GitHub secrets, `docker compose up -d --build`.
+- House rule: no AI-tool attribution (no "Claude" trailers/footers) in commits, PRs or docs meant for others.
