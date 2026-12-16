@@ -13,12 +13,18 @@ def reset(w=1080, h=1920, fps=30, engine="EEVEE"):
     s.render.engine = EEVEE if engine == "EEVEE" else "CYCLES"
     if engine != "EEVEE":
         s.cycles.samples, s.cycles.use_denoising = 32, True
-    s.view_settings.view_transform = "Standard"  # keeps the brand blue saturated (AgX washes it out)
-    s.view_settings.look = "None"
+    # AgX handles skin highlights (no blown-out faces); the Punchy look keeps the brand blue saturated
+    s.view_settings.view_transform = "AgX"
+    for look in ("AgX - Punchy", "Punchy"):  # name differs between Blender versions
+        try:
+            s.view_settings.look = look
+            break
+        except TypeError:
+            pass
     return s
 
 
-def blue_studio(top=(0.02, 0.22, 0.85), bottom=(0.25, 0.62, 1.0)):
+def blue_studio(top=(0.0, 0.12, 0.9), bottom=(0.08, 0.45, 1.0)):
     """Infinite-looking backdrop: world gradient + curved floor that blends into it."""
     w = bpy.data.worlds.new("bg"); bpy.context.scene.world = w; w.use_nodes = True
     n = w.node_tree.nodes; l = w.node_tree.links; n.clear()
