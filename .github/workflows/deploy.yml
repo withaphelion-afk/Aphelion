@@ -73,6 +73,8 @@ jobs:
             aws lambda wait function-updated --function-name aphelion-backend && echo "deployed $IMAGE"
           else echo "::notice::Image pushed. Update the CloudFormation stack with ImageUri=<repo>:latest to create the function."; fi
   frontend:
+    # Off until cutover: set repo variable FRONTEND_LIVE=true (Settings → Variables) when the API points at Lambda.
+    if: vars.FRONTEND_LIVE == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
