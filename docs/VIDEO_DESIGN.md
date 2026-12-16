@@ -32,3 +32,13 @@ Visual sources (free): Pexels/Pixabay footage, Cloudflare Workers AI / Pollinati
 - Post metadata: `studio/pipeline/meta.py` enforces title ≤ 8 words and ≤ 1 emoji, a 1–2 sentence description, and 2 topic hashtags + #Shorts.
 - Approve video → auto-scheduled at the next free evening slot (18:00, 18:30, 17:30, 19:00… IST) per platform (`next_slot` in `backend/api/studio_routes.py`).
 - Demo spec: `studio/data/india-jump.json` ("What if all of India jumped at once?").
+
+## Reference study: Zack D. Films (30M subs, 85B views; 2026-12-16)
+Data: top 50 videos have a median of 68M views and a median length of 31s (range 24–74). The last 100 videos have a median of 4.9M views and a median length of 35s.
+Frames (top 12):
+- **Realistic 3D**: a human character, x-ray/cutaway anatomy (veins, throat, bone), macro close-ups (teeth, hand, glue), physical "what happens if" demos (armor vs bullet, cars stacked on a bone).
+- **Clean studio look**: a plain blue gradient backdrop or a simple ground plane. One subject in focus with no clutter. Brand text on the character's shirt.
+- **Captions are calm**: 1–3 lowercase white words, regular weight, soft shadow, at ~75% height. This is not the punch style; the visuals carry the video.
+- **Titles**: a question or "X Explained" + one emoji at the end (🤔 😟 😨). Body/medical, everyday-mishap and survival topics dominate.
+- **Sound (general knowledge, not measured)**: a steady, quick narrator, heavy foley (squish, crack, pop, splash, whoosh synced to each action), light music underneath.
+Takeaway: a single 3D subject on a clean backdrop + a cutaway reveal + synced foley. We will build OUR OWN character and look in this genre, not copy theirs.
