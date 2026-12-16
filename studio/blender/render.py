@@ -14,6 +14,7 @@ ap.add_argument("--shot", required=True)
 ap.add_argument("--quality", default="draft", choices=list(quality.PRESETS))
 ap.add_argument("--out", required=True)
 ap.add_argument("--check", type=int, default=0, help="render only N evenly spaced frames")
+ap.add_argument("--range", help="lo-hi: render only this frame chunk (parallel workers)")
 ap.add_argument("--engine", default=None, choices=[None, "EEVEE", "CYCLES"])
 a = ap.parse_args(argv)
 
@@ -24,11 +25,15 @@ info = quality.apply(a.quality, a.engine)
 os.makedirs(a.out, exist_ok=True)
 s = bpy.context.scene
 frames = range(s.frame_start, s.frame_end + 1)
+if a.range:
+    lo, hi = map(int, a.range.split("-")); frames = range(max(lo, s.frame_start), min(hi, s.frame_end) + 1)
 if a.check:
     n = a.check
     frames = sorted({s.frame_start + round(i * (s.frame_end - s.frame_start) / max(1, n - 1)) for i in range(n)})
 print(f"BUILD {time.time() - t0:.1f}s · {info} · {len(frames)} frames", flush=True)
 for f in frames:
+    if a.range and os.path.exists(os.path.join(a.out, f"f{f:05d}.png")):
+        continue  # resumable: a retried chunk skips finished frames
     t = time.time()
     s.frame_set(f)
     s.render.filepath = os.path.join(a.out, f"f{f:05d}.png")

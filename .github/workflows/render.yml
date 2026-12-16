@@ -1,0 +1,60 @@
+# Free parallel render farm: split one shot's frames across up to 20 GitHub runners, then stitch.
+# Run: Actions → "Render (parallel)" → shot=studio/data/shots/x.json, workers=20, quality=final4k
+name: Render (parallel)
+on:
+  workflow_dispatch:
+    inputs:
+      shot: {description: "shot JSON path", required: true, default: "studio/data/shots/gate2.json"}
+      workers: {description: "parallel runners (max 20 free)", default: "20"}
+      quality: {description: "draft | preview | final | final4k", default: "final"}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {ranges: "${{ steps.p.outputs.ranges }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        working-directory: studio
+        run: echo "ranges=$(python3 -m pipeline.chunks plan ../${{ inputs.shot }} --workers ${{ inputs.workers }})" >> "$GITHUB_OUTPUT"
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy: {fail-fast: false, matrix: {range: "${{ fromJson(needs.plan.outputs.ranges) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: studio/.cache/3d
+          key: kit3d-v1-${{ hashFiles('studio/setup3d.sh') }}
+      - name: Blender + 3D kit
+        working-directory: studio
+        run: |
+          sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxkbcommon0 libsm6 libxrender1 libxxf86vm1 libxfixes3 ffmpeg >/dev/null
+          B=blender-5.3.1-linux-x64; [ -d ~/$B ] || curl -sL https://download.blender.org/release/Blender5.3/$B.tar.xz | tar xJ -C ~
+          echo "BLENDER=$HOME/$B/blender" >> "$GITHUB_ENV"; export BLENDER=$HOME/$B/blender
+          SKIP_TEST=1 ./setup3d.sh
+      - working-directory: studio
+        run: .venv/bin/python -m pipeline.chunks render ../${{ inputs.shot }} --range ${{ matrix.range }} --quality ${{ inputs.quality }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.range }}
+          path: studio/runs/3d/*/frames_*/*.png
+          retention-days: 3
+  stitch:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: studio/runs/3d
+      - working-directory: studio
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          d=$(dirname "$(dirname "$(find runs/3d -name '*.png' | head -1)")"); python3 -m pipeline.chunks stitch "$d"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: studio/runs/3d/**/*.mp4

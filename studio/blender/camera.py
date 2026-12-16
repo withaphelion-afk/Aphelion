@@ -11,7 +11,7 @@ from mathutils import Vector
 
 MOVES = {}
 # how much of the subject fits vertically (m), and where the subject point sits in frame (0 = centre, + = above)
-FRAMES = {"wide": (4.5, 0.0), "full": (2.2, -0.05), "medium": (1.05, -0.12), "closeup": (0.42, -0.08), "macro": (0.16, 0.0)}
+FRAMES = {"wide": (4.5, 0.0), "full": (2.9, 0.08), "medium": (1.05, -0.12), "closeup": (0.42, -0.08), "macro": (0.16, 0.0)}
 AIM_BONE = {"full": "spine03", "medium": "spine01", "closeup": "head", "macro": "head", "wide": "spine03"}
 
 
@@ -124,7 +124,7 @@ def _hand(t, o): return 1.0, 0, 0, 0
 
 
 @move("push_in")
-def _push(t, o): return 1.0 - 0.28 * ease(t), 0, 0, 0
+def _push(t, o): return 1.0 - 0.15 * ease(t), 0, 0, 0
 
 
 @move("pull_out")

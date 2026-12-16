@@ -18,9 +18,14 @@ def binary() -> str:
     sys.exit("Blender not found: install it (sudo snap install blender --classic) or set BLENDER=/path/to/blender")
 
 
-def render(shot: Path, out: Path, quality="draft", check=0, engine=None, fps=30) -> Path:
+def out_dir(shot) -> Path:
+    d = ROOT / "runs" / "3d" / Path(shot).stem; d.mkdir(parents=True, exist_ok=True); return d
+
+
+def render(shot: Path, out: Path, quality="draft", check=0, engine=None, fps=30, frame_range=None) -> Path:
     frames = out / ("check" if check else f"frames_{quality}")
-    shutil.rmtree(frames, ignore_errors=True)
+    if not frame_range:
+        shutil.rmtree(frames, ignore_errors=True)
     # no --factory-startup: the MPFB extension (character builder) must load
     cmd = [binary(), "-b", "-noaudio", "-P", str(KIT / "render.py"), "--",
            "--shot", str(shot), "--quality", quality, "--out", str(frames)]
@@ -28,6 +33,8 @@ def render(shot: Path, out: Path, quality="draft", check=0, engine=None, fps=30)
         cmd += ["--check", str(check)]
     if engine:
         cmd += ["--engine", engine]
+    if frame_range:
+        cmd += ["--range", f"{frame_range[0]}-{frame_range[1]}"]
     t = time.time()
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log = []
@@ -39,6 +46,8 @@ def render(shot: Path, out: Path, quality="draft", check=0, engine=None, fps=30)
         (out / "blender.log").write_text("".join(log))
         raise RuntimeError(f"Blender failed, see {out / 'blender.log'}")
     print(f"  blender {time.time() - t:.0f}s", flush=True)
+    if frame_range:
+        return frames
     if check:
         return sheet(sorted(frames.glob("*.png")), out / "check.jpg")
     clip = out / f"clip_{quality}.mp4"
@@ -63,7 +72,7 @@ def sheet(pngs: list[Path], out: Path) -> Path:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("shot")
-    ap.add_argument("--quality", default="draft", choices=["draft", "preview", "final"])
+    ap.add_argument("--quality", default="draft", choices=["draft", "preview", "final", "final4k"])
     ap.add_argument("--check", type=int, default=0)
     ap.add_argument("--engine", choices=["EEVEE", "CYCLES"])
     a = ap.parse_args()

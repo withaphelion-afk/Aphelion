@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 B="${BLENDER:-$(command -v blender || echo /snap/bin/blender)}"
 [ -x "$B" ] || { echo "Blender not found: sudo snap install blender --classic"; exit 1; }
 C=.cache/3d; mkdir -p "$C"
-.venv/bin/pip install -q -r requirements.txt  # Pillow etc. for check sheets / branding
+[ -x .venv/bin/python ] || python3 -m venv .venv
+if [ -n "${CI:-}" ]; then .venv/bin/pip install -q pillow; else .venv/bin/pip install -q -r requirements.txt; fi  # Pillow etc. for check sheets / branding
 get(){ [ -s "$C/$1" ] || { echo "▶ downloading $1"; curl -fL --retry 3 -o "$C/$1.part" "$2" && mv "$C/$1.part" "$C/$1"; }; }
 # MPFB: free MakeHuman character builder for Blender (GPL code, CC0 assets)
 get mpfb.zip "https://extensions.blender.org/download/sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip"
@@ -22,6 +23,7 @@ for pack in mh_system_assets faceunits01; do
 done
 echo "▶ branded shirt"
 .venv/bin/python -m pipeline.brand
-echo "▶ test render (4 check frames)"
+[ -n "${SKIP_TEST:-}" ] && exit 0
+echo "▶ test render (8 check frames)"
 .venv/bin/python -m pipeline.blender data/shots/gate2.json --check 8
 echo "✅ 3D ready. Open runs/3d/gate2/check.jpg"

@@ -8,7 +8,9 @@ from studio import EEVEE
 PRESETS = {
     "draft":   dict(scale=25, engine="CYCLES", samples=6, eevee_samples=4),
     "preview": dict(scale=50, engine="AUTO", samples=24, eevee_samples=16),
-    "final":   dict(scale=100, engine="AUTO", samples=96, eevee_samples=64),
+    "final":   dict(scale=100, engine="CYCLES", samples=128, eevee_samples=64),  # crisp 1080x1920 master, path traced
+    # no-compromise master: 2160x3840, path traced, denoised, motion blur
+    "final4k": dict(scale=200, engine="CYCLES", samples=256, eevee_samples=128),
 }
 
 
@@ -50,5 +52,5 @@ def apply(name: str, engine_override: str | None = None):
         s.cycles.samples, s.cycles.use_denoising = q["samples"], True
         s.cycles.use_adaptive_sampling = True
     r.image_settings.file_format = "PNG"
-    r.use_motion_blur = name == "final"
+    r.use_motion_blur = name.startswith("final")
     return {"engine": r.engine, "gpu": gpu, "scale": q["scale"]}
