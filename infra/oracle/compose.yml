@@ -1,0 +1,19 @@
+# Aphelion on one Oracle Always Free ARM server: app (API + website, one image) behind Caddy (free HTTPS).
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: {VITE_CLERK_PUBLISHABLE_KEY: "${VITE_CLERK_PUBLISHABLE_KEY:-}"}
+    restart: unless-stopped
+    env_file: /opt/aphelion/.env
+    environment: {PORT: "10000", SCHEDULER_MODE: thread}
+    volumes: [/opt/aphelion/data:/app/data]
+    mem_limit: 6g
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data]
+    environment: {SITE: "${SITE}"}
+volumes: {caddy_data: {}}

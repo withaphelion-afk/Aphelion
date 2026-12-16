@@ -1,0 +1,17 @@
+#!/bin/bash
+# Paste into Oracle console → Create instance → Advanced → "Paste cloud-init script".
+# Ubuntu 24.04 (aarch64) on VM.Standard.A1.Flex. Installs Docker, opens 80/443, clones the app, starts it.
+set -eux
+apt-get update -qq && apt-get install -y -qq docker.io docker-compose-v2 git ffmpeg
+systemctl enable --now docker
+usermod -aG docker ubuntu
+# Oracle Ubuntu images block everything except SSH in iptables: open web ports
+iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+netfilter-persistent save || true
+fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
+mkdir -p /opt/aphelion/data && chown -R ubuntu:ubuntu /opt/aphelion
+sudo -u ubuntu git clone -q https://github.com/withaphelion-afk/Aphelion.git /opt/aphelion/app
+touch /opt/aphelion/.env && chmod 600 /opt/aphelion/.env && chown ubuntu:ubuntu /opt/aphelion/.env
+IP=$(curl -s https://ifconfig.me); echo "SITE=${IP//./-}.sslip.io" > /opt/aphelion/app/infra/oracle/.env
+echo "ready: secrets go in /opt/aphelion/.env, then the Deploy workflow starts the app" > /opt/aphelion/READY
