@@ -39,7 +39,9 @@ case "${1:-fill}" in
   fill) for n in $NAMES; do [ -n "$(get $n)" ] || ask "$n"; done; "$0" list ;;
   set)  ask "$2"; if is_app "$2" && rkey && [ -n "$(get "$2")" ]; then rput "$2" "$(get "$2")"; redeploy; fi ;;
   list) for n in $NAMES; do printf '%-28s %s\n' "$n" "$([ -n "$(get $n)" ] && echo set || echo -)"; done ;;
-  push) for n in $NAMES; do v=$(get $n); [ -n "$v" ] || continue
+  push) # Always act as the repo owner's GitHub account, whichever account `gh` has active.
+        GH_TOKEN=$(gh auth token -u withaphelion-afk 2>/dev/null) || { echo "run: gh auth login (as withaphelion-afk)"; exit 1; }; export GH_TOKEN
+        for n in $NAMES; do v=$(get $n); [ -n "$v" ] || continue
           if [[ $n == *_FILE ]]; then gh secret set "${n%_FILE}" -R $REPO < "$v"; else gh secret set "$n" -R $REPO -b "$v"; fi; done ;;
   owner) read -rp "Owner email: " e; h=$(python3 -I backend/utils/owner_login.py) || exit 1; put OWNER_EMAIL "$e"; put OWNER_PASSWORD_HASH "$h"; echo "owner saved (password stored only as a hash)"
         if rkey; then rput OWNER_EMAIL "$e"; rput OWNER_PASSWORD_HASH "$h"; redeploy; fi ;;
