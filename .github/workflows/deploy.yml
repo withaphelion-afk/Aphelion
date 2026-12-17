@@ -9,6 +9,22 @@ on:
   schedule: [{cron: "17 3 * * *"}]   # daily cost guard
 concurrency: {group: deploy, cancel-in-progress: false}
 jobs:
+  render:
+    # Render (current host): tell it to build and deploy the new main. Secrets RENDER_API_KEY, RENDER_SERVICE_ID.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - id: g
+        run: echo "ok=${{ secrets.RENDER_API_KEY != '' && secrets.RENDER_SERVICE_ID != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.g.outputs.ok == 'true'
+        env: {K: "${{ secrets.RENDER_API_KEY }}", S: "${{ secrets.RENDER_SERVICE_ID }}", SHA: "${{ github.sha }}"}
+        run: |
+          printf '{"commitId":"%s"}' "$SHA" | curl -fsS -o /dev/null -X POST "https://api.render.com/v1/services/$S/deploys" \
+            -H "Authorization: Bearer $K" -H "Content-Type: application/json" --data-binary @-
+          for i in $(seq 1 45); do
+            st=$(curl -fsS "https://api.render.com/v1/services/$S/deploys?limit=1" -H "Authorization: Bearer $K" | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['deploy']['status'])")
+            echo "render: $st"; case $st in live) exit 0;; *failed*|canceled) exit 1;; esac; sleep 20
+          done; exit 1
   guard:
     runs-on: ubuntu-latest
     steps:
