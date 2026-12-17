@@ -120,3 +120,10 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
   2. Keep the micro as a spare / health-check box (2 micros allowed free).
   3. Outgrow free: same image runs on any Docker host (e.g. Hetzner ~EUR 4/mo); only `ORACLE_HOST`/`ORACLE_SSH_KEY` change.
 - Rendering never runs on this server (Kaggle GPU, GitHub Actions, laptop).
+
+## Hosting now: Render free (2026-12-17)
+- Oracle Mumbai had no free capacity (ARM or AMD), so the app goes live on **Render's free plan** (`render.yaml`, Docker, Singapore). Oracle stays as an upgrade path (same Docker image).
+- Scheduler: `SCHEDULER_MODE=external`; GitHub Actions `tick.yml` calls `POST /events` every 10 min (also keeps the service awake). Secrets `APP_URL`, `TICK_SECRET`.
+- Media: Supabase Storage via its S3 API (`MEDIA_BACKEND=object`, bucket `aphelion-media`, `S3_ADDRESSING_STYLE=path`); Render's disk is wiped on restart.
+- Values go to Render with `./scripts/secrets.sh render` (needs `RENDER_API_KEY`, `RENDER_SERVICE_ID` in `secrets.local.env`).
+- Limits: 512 MB RAM, cold start ~30 s after idle, 750 free hours/month (enough for one service 24/7).
