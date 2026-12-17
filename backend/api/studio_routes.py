@@ -50,6 +50,14 @@ def _owner(db):
     q = db.query(User)
     if oid:
         return q.filter(User.id == oid).first()
+    owner_email = (get_settings().owner_email or "").strip().lower()
+    if owner_email:  # owner login set up: studio content belongs to that account, even before its first sign-in
+        u = q.filter(User.email == owner_email).order_by(User.id).first()
+        if u is None:
+            u = User(email=owner_email, full_name="Owner", role=User.ROLE_ADMIN, is_active=True)
+            db.add(u)
+            db.commit()
+        return u
     return q.filter(User.role == "admin").order_by(User.id).first() or q.order_by(User.id).first()
 
 

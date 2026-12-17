@@ -1,0 +1,31 @@
+# Daily topic scout: free trend sources → Claude (your plan, via CLAUDE_CODE_OAUTH_TOKEN) ranks the
+# top 10 viral reel ideas → pushed to the live app, where they wait for approval on /studio.
+name: Scout (top 10 ideas)
+on:
+  schedule: [{cron: "30 3 * * *"}]   # 09:00 IST
+  workflow_dispatch:
+    inputs:
+      top: {description: "how many ideas", default: "10"}
+concurrency: {group: scout, cancel-in-progress: false}
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm i -g @anthropic-ai/claude-code
+      - name: Wake the app (Render free sleeps)
+        run: for i in 1 2 3 4 5 6; do curl -fsS -m 60 "$APP_URL/health" && break; sleep 10; done
+        env: {APP_URL: "${{ secrets.APP_URL }}"}
+      - name: Scout, rank, push
+        working-directory: studio
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          APHELION_URL: ${{ secrets.APP_URL }}
+          APHELION_API_KEY: ${{ secrets.API_ACCESS_KEY }}
+        run: python3 -m pipeline.scout --top "${{ inputs.top || '10' }}" --push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: topics, path: studio/runs/topics-*.json, if-no-files-found: ignore}
