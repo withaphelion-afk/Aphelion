@@ -127,3 +127,4 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - Media: Supabase Storage via its S3 API (`MEDIA_BACKEND=object`, bucket `aphelion-media`, `S3_ADDRESSING_STYLE=path`); Render's disk is wiped on restart.
 - Values go to Render with `./scripts/secrets.sh render` (needs `RENDER_API_KEY`, `RENDER_SERVICE_ID` in `secrets.local.env`).
 - Limits: 512 MB RAM, cold start ~30 s after idle, 750 free hours/month (enough for one service 24/7).
+- Deploys: every merge to main triggers a Render deploy from GitHub Actions (`deploy.yml`, job `render`); the API-created service has no GitHub link of its own.
