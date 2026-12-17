@@ -27,7 +27,9 @@ RUN npm ci
 COPY frontend/ ./
 # Public (non-secret) build-time key for the sign-in widget; API is same-origin so VITE_API_URL stays empty.
 ARG VITE_CLERK_PUBLISHABLE_KEY=
-ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
+ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY \
+    SAME_ORIGIN=1 \
+    VITE_API_URL=
 # In production the SPA is served from the same origin as the API, so requests
 # go to relative /api paths and the dev proxy is irrelevant.
 RUN npm run build
