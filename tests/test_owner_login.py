@@ -88,3 +88,14 @@ def test_disabled_without_settings(monkeypatch, app):
         config.get_settings.cache_clear()
     with app.test_client() as c:
         assert _login(c, OWNER, PASSWORD).status_code == 503
+
+
+def test_studio_machine_calls_use_owner_account_before_first_sign_in(app):
+    """Scout pushes with API_ACCESS_KEY before anyone signed in: topics land on the owner's account."""
+    c = app.test_client()
+    r = c.post("/api/studio/topics", json={"topics": [{"topic": "What if Earth stopped spinning", "score": 90}]},
+               headers={"Authorization": "Bearer test-key-owner"})
+    assert r.status_code == 201, r.get_json()
+    tok = _login(c, OWNER, PASSWORD).get_json()["token"]
+    got = c.get("/api/studio/topics", headers={"Authorization": f"Bearer {tok}"}).get_json()["topics"]
+    assert [t["topic"] for t in got] == ["What if Earth stopped spinning"]
