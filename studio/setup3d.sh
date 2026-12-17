@@ -7,7 +7,7 @@ B="${BLENDER:-$(command -v blender || echo /snap/bin/blender)}"
 [ -x "$B" ] || { echo "Blender not found: sudo snap install blender --classic"; exit 1; }
 C=.cache/3d; mkdir -p "$C"
 [ -x .venv/bin/python ] || python3 -m venv .venv
-if [ -n "${CI:-}" ]; then .venv/bin/pip install -q pillow; else .venv/bin/pip install -q -r requirements.txt; fi  # Pillow etc. for check sheets / branding
+if [ -n "${CI:-}" ]; then .venv/bin/pip install -q pillow numpy; else .venv/bin/pip install -q -r requirements.txt; fi  # Pillow etc. for check sheets / branding
 get(){ [ -s "$C/$1" ] || { echo "▶ downloading $1"; curl -fL --retry 3 -o "$C/$1.part" "$2" && mv "$C/$1.part" "$C/$1"; }; }
 # MPFB: free MakeHuman character builder for Blender (GPL code, CC0 assets)
 get mpfb.zip "https://extensions.blender.org/download/sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip"
