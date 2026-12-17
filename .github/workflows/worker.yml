@@ -1,0 +1,72 @@
+# Cloud render worker: every 30 min, if a topic is approved in /studio, render it in 3D and upload it
+# back for review. No laptop needed. Free (public repo). Manual: Actions → "Studio worker" → Run.
+name: Studio worker
+on:
+  schedule: [{cron: "*/30 * * * *"}]
+  workflow_dispatch:
+    inputs:
+      quality: {description: "draft | preview | final", default: "draft"}
+      engine: {description: "3d | 2d", default: "3d"}
+concurrency: {group: studio-worker, cancel-in-progress: false}
+env:
+  APHELION_URL: ${{ secrets.APP_URL }}
+  APHELION_API_KEY: ${{ secrets.API_ACCESS_KEY }}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Anything approved?
+        id: peek
+        run: |
+          for i in 1 2 3 4 5 6; do curl -fsS -m 60 "$APHELION_URL/health" >/dev/null && break; sleep 10; done
+          n=$(curl -fsS -m 60 "$APHELION_URL/api/studio/topics?status=approved" -H "Authorization: Bearer $APHELION_API_KEY" \
+              | python3 -c "import json,sys;print(len(json.load(sys.stdin)['topics']))")
+          echo "approved topics: $n"; echo "n=$n" >> "$GITHUB_OUTPUT"
+      - if: steps.peek.outputs.n != '0'
+        uses: actions/checkout@v4
+      - if: steps.peek.outputs.n != '0'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/blender-5.3.1-linux-x64
+            studio/.cache/3d
+            studio/.models
+          key: studio-worker-v1-${{ hashFiles('studio/setup3d.sh', 'studio/setup.sh') }}
+      - if: steps.peek.outputs.n != '0'
+        uses: actions/cache@v4
+        with: {path: studio/.cache/shots, key: "shots-${{ github.run_id }}", restore-keys: "shots-"}
+      - if: steps.peek.outputs.n != '0'
+        uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - if: steps.peek.outputs.n != '0'
+        name: Setup (Blender, 3D kit, voice, Claude CLI)
+        working-directory: studio
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxkbcommon0 libsm6 libxrender1 libxxf86vm1 libxfixes3 ffmpeg >/dev/null
+          npm i -g @anthropic-ai/claude-code >/dev/null
+          B=blender-5.3.1-linux-x64; [ -x ~/$B/blender ] || curl -sL https://download.blender.org/release/Blender5.3/$B.tar.xz | tar xJ -C ~
+          echo "BLENDER=$HOME/$B/blender" >> "$GITHUB_ENV"; export BLENDER=$HOME/$B/blender
+          SKIP_TEST=1 ./setup3d.sh
+          .venv/bin/pip install -q -r requirements.txt
+          mkdir -p .models
+          for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s .models/$f ] || curl -fsSL --retry 3 -o .models/$f https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f; done
+          .venv/bin/python -m pipeline.sfx
+      - if: steps.peek.outputs.n != '0'
+        name: Render one approved topic and upload it for review
+        working-directory: studio
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          STUDIO_ENGINE: ${{ inputs.engine || vars.STUDIO_ENGINE || '3d' }}
+          STUDIO_QUALITY: ${{ inputs.quality || vars.STUDIO_QUALITY || 'draft' }}
+        run: .venv/bin/python -m pipeline.worker --once --max 1
+      - if: always() && steps.peek.outputs.n != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ github.run_id }}
+          path: |
+            studio/runs/film-*/video.mp4
+            studio/runs/film-*/spec.json
+            studio/runs/film-*/meta.json
+          if-no-files-found: ignore
+          retention-days: 7

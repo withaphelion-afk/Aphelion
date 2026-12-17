@@ -25,3 +25,4 @@ Aphelion = social publishing app (Flask + React). Aphelion Studio (`studio/`) = 
 - Backend tests: `INSTAGRAM_USERNAME=x INSTAGRAM_PASSWORD=x python -m pytest -q tests`. `test_object_backend_fails_loudly_rather_than_silently_losing_media` fails on `main` as well, so it is pre-existing.
 - Frontend: `cd frontend && npx tsc -b && npx vitest run`
 - Studio demo: `cd studio && ./make.sh --spec data/demo.json --preview`
+- New machine setup: `bash scripts/bootstrap.sh`, details in `docs/NEW_MACHINE.md`. Keep both current when setup changes.
