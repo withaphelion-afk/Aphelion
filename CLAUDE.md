@@ -17,6 +17,7 @@ Aphelion = social publishing app (Flask + React). Aphelion Studio (`studio/`) = 
 ## Owner constraints
 - Lowest possible cost, ideally free. Claude via the owner's plan (`claude -p` / `CLAUDE_CODE_OAUTH_TOKEN`), never paid API keys unless asked.
 - Never ask for secrets in chat. They go in GitHub/AWS secret stores or local `.env` files.
+- Secrets live in three places, kept in sync: the owner's laptop `secrets.local.env`, Render (source of truth for app values), GitHub Actions. If you change a secret, change it on Render first, then tell the owner to run `./scripts/secrets.sh sync` (pulls from Render into the laptop file, then pushes to GitHub).
 - Laptop path has a space: `/home/saksham-gagneja/Aphelion Codes/Aphelion`. Quote it.
 - The owner prefers short plans first, then one-paste commands.
 

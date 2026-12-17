@@ -129,3 +129,4 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - Limits: 512 MB RAM, cold start ~30 s after idle, 750 free hours/month (enough for one service 24/7).
 - Deploys: every merge to main triggers a Render deploy from GitHub Actions (`deploy.yml`, job `render`); the API-created service has no GitHub link of its own.
 - Sign-in (2026-12-17): Clerk is off; one owner signs in with email + password (`/api/auth/login`, `OWNER_EMAIL`, `OWNER_PASSWORD_HASH` = pbkdf2 hash). Set with `./scripts/secrets.sh owner`, then `render`.
+- Secrets sync: `./scripts/secrets.sh sync` = pull live values from Render into `secrets.local.env`, then push all to GitHub. `set`/`owner` send app values straight to Render.
