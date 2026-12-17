@@ -42,3 +42,4 @@ services:
       - {key: YOUTUBE_REFRESH_TOKEN, sync: false}
       - {key: AWS_ACCESS_KEY_ID, sync: false}
       - {key: AWS_SECRET_ACCESS_KEY, sync: false}
+      - {key: AWS_SESSION_TOKEN, sync: false}
