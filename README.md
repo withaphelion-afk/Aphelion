@@ -23,6 +23,8 @@ For how any of it works internally, see **[docs/ARCHITECTURE.md](docs/ARCHITECTU
 
 ---
 
+New machine? See [docs/NEW_MACHINE.md](docs/NEW_MACHINE.md) (one command: `bash scripts/bootstrap.sh`).
+
 ## Status
 
 | Capability | State |
