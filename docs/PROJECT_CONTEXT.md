@@ -111,3 +111,12 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 ## Secrets (2026-12-16)
 - Source of truth on the laptop: `secrets.local.env` (git-ignored, mode 600), managed by `scripts/secrets.sh` (fill / set / list / push → GitHub Actions secrets).
 - Decisions: start fresh on the new database (no data migration from AWS); no git history rewrite.
+
+## Server size and scale path (2026-12-17)
+- Mumbai's free ARM (A1) servers are usually out of capacity, so we start on the **free AMD micro** (1 OCPU, 1 GB RAM, 50 GB disk): `SIZE=micro bash create.sh` in Oracle Cloud Shell.
+- The app image is built by GitHub Actions and pushed to `ghcr.io/withaphelion-afk/aphelion`; the server only pulls and runs it (no builds on 1 GB). Memory limit is set from the machine's RAM.
+- Scale path, no code changes:
+  1. Get an ARM server when capacity frees (`OCPUS=4 MEM=24 bash create.sh`), add `linux/arm64` to the build platforms, point `ORACLE_HOST` at it.
+  2. Keep the micro as a spare / health-check box (2 micros allowed free).
+  3. Outgrow free: same image runs on any Docker host (e.g. Hetzner ~EUR 4/mo); only `ORACLE_HOST`/`ORACLE_SSH_KEY` change.
+- Rendering never runs on this server (Kaggle GPU, GitHub Actions, laptop).

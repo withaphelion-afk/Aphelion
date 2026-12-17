@@ -1,6 +1,7 @@
-# Aphelion on one Oracle Always Free ARM server: app (API + website, one image) behind Caddy (free HTTPS).
+# Aphelion on one Oracle Always Free server (AMD micro now, ARM A1 later — same file): app (API + website, one image) behind Caddy (free HTTPS).
 services:
   app:
+    image: ${APP_IMAGE:-ghcr.io/withaphelion-afk/aphelion:latest}
     build:
       context: ../..
       dockerfile: Dockerfile
@@ -9,7 +10,7 @@ services:
     env_file: /opt/aphelion/.env
     environment: {PORT: "10000", SCHEDULER_MODE: thread}
     volumes: [/opt/aphelion/data:/app/data]
-    mem_limit: 6g
+    mem_limit: ${APP_MEM:-6g}
   caddy:
     image: caddy:2
     restart: unless-stopped
