@@ -1,14 +1,18 @@
 """Free GPU render workers on Kaggle (NVIDIA T4/P100, ~30 GPU-hours/week free).
 
-One-time: kaggle.com → Settings → API → "Create New Token" → save to ~/.kaggle/kaggle.json (never commit it),
-then verify your phone number on Kaggle (needed for GPU + internet). `pip install kaggle`.
+One-time: kaggle.com → Settings → API → "Generate New Token" (a KGAT_… token), then
+`./scripts/secrets.sh set KAGGLE_API_TOKEN` and `./scripts/secrets.sh set KAGGLE_USERNAME` (never commit them).
+Verify your phone number on Kaggle (needed for GPU + internet). `pip install -U kaggle` (1.8+ reads KAGGLE_API_TOKEN).
+An old ~/.kaggle/kaggle.json still works as a fallback.
 
   python -m farm.kaggle render studio/data/shots/x.json --range 1-300 --quality final   # starts a GPU job
   python -m farm.kaggle fetch  <job>                                                    # downloads its frames
 Each job: clones this repo branch, installs Blender + the 3D kit, renders its frame range on GPU (Cycles/OptiX
 or Eevee), and returns PNGs. Several jobs = several GPUs in parallel (Kaggle allows a few at once)."""
-import argparse, json, subprocess, sys, tempfile, time
+import argparse, json, os, subprocess, sys, tempfile, time
 from pathlib import Path
+
+SECRETS = Path(__file__).resolve().parents[2] / "secrets.local.env"
 
 REPO = "https://github.com/withaphelion-afk/Aphelion.git"
 NOTEBOOK = r'''
@@ -24,8 +28,23 @@ sh("cd /kaggle/working && tar cf frames.tar -C A/studio/runs/3d . && rm -rf A")
 '''
 
 
+def _load_env():
+    """KAGGLE_API_TOKEN / KAGGLE_USERNAME from the environment, else from the git-ignored secrets.local.env."""
+    if SECRETS.exists():
+        for line in SECRETS.read_text().splitlines():
+            k, _, v = line.partition("=")
+            if k.strip() in ("KAGGLE_API_TOKEN", "KAGGLE_USERNAME") and v.strip():
+                os.environ.setdefault(k.strip(), v.strip().strip('"\''))
+
+
 def user():
-    return json.loads((Path.home() / ".kaggle" / "kaggle.json").read_text())["username"]
+    _load_env()
+    if os.environ.get("KAGGLE_USERNAME"):
+        return os.environ["KAGGLE_USERNAME"]
+    legacy = Path.home() / ".kaggle" / "kaggle.json"
+    if legacy.exists():
+        return json.loads(legacy.read_text())["username"]
+    sys.exit("Set KAGGLE_API_TOKEN and KAGGLE_USERNAME (./scripts/secrets.sh set …)")
 
 
 def render(shot, rng, quality, branch):
@@ -41,6 +60,7 @@ def render(shot, rng, quality, branch):
 
 
 def fetch(job, out="runs/3d"):
+    _load_env()
     while True:
         st = subprocess.run(["kaggle", "kernels", "status", job], capture_output=True, text=True).stdout
         print(st.strip())
