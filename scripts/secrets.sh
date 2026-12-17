@@ -9,7 +9,6 @@
 #   ./scripts/secrets.sh pull       copy the LIVE values from Render into this file (Render is the source of truth for app values)
 #   ./scripts/secrets.sh sync       pull from Render, then push everything to GitHub — run this whenever you are told secrets changed
 # `set NAME` / `owner` also send an app value straight to Render, so the laptop and Render never drift.
-# Multi-line values (OCI_KEY) are stored as a path to the file: OCI_KEY_FILE=/home/you/.oci/key.pem
 set -euo pipefail
 cd "$(dirname "$0")/.."
 F=secrets.local.env; REPO=withaphelion-afk/Aphelion
@@ -17,7 +16,6 @@ NAMES="DATABASE_URL SECRET_KEY API_ACCESS_KEY ENCRYPTION_KEY CLERK_SECRET_KEY VI
 LLM_PROVIDER NVIDIA_API_KEY NVIDIA_BASE_URL NVIDIA_MODEL INSTAGRAM_USERNAME INSTAGRAM_PASSWORD
 CLAUDE_CODE_OAUTH_TOKEN KAGGLE_API_TOKEN KAGGLE_USERNAME
 YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN YOUTUBE_API_KEY
-OCI_TENANCY OCI_USER OCI_FINGERPRINT OCI_KEY_FILE ORACLE_HOST ORACLE_SSH_KEY_FILE
 TICK_SECRET APP_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY RENDER_API_KEY RENDER_SERVICE_ID OWNER_EMAIL OWNER_PASSWORD_HASH AWS_SESSION_TOKEN"
 # Values the Render web service needs (the rest stay on GitHub / the laptop)
 APP_NAMES="DATABASE_URL SECRET_KEY API_ACCESS_KEY ENCRYPTION_KEY TICK_SECRET CLERK_SECRET_KEY VITE_CLERK_PUBLISHABLE_KEY CORS_ORIGINS
