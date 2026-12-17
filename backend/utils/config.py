@@ -150,6 +150,9 @@ class Settings(BaseSettings):
     # selects ObjectMediaStore, which is a documented stub until someone picks
     # an SDK. See backend/core/storage.py.
     media_backend: str = Field(default="local", alias="MEDIA_BACKEND")
+    # Owner login (no Clerk): one email + password hash, see backend/utils/owner_login.py
+    owner_email: str = Field(default="", alias="OWNER_EMAIL")
+    owner_password_hash: str = Field(default="", alias="OWNER_PASSWORD_HASH")
     media_bucket: str = Field(default="", alias="MEDIA_BUCKET")
     max_upload_size: int = Field(default=500 * 1024 * 1024, alias="MAX_UPLOAD_SIZE")  # 500MB
     allowed_video_extensions: list = Field(

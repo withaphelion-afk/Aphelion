@@ -40,6 +40,7 @@ from backend.utils.http_security import (
 # attacker at a few hundred throwaway rows a day instead of unbounded.
 RATE_LIMIT_RULES = (
     ("POST", "/api/auth/guest", 25, 3600),
+    ("POST", "/api/auth/login", 10, 900),
     ("POST", "/api/upload", 20, 3600),
     ("POST", "/api/captions", 30, 3600),
     ("POST", "/api/composer", 60, 3600),

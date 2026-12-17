@@ -63,6 +63,9 @@ PUBLIC_PATHS = {
     # It is protected instead by verifying the Clerk-issued JWT in the body
     # against Clerk's own JWKS before anything is looked up or created.
     "/api/auth/clerk/verify",
+    # Owner email + password sign-in (Clerk off). Protected by the password hash and a rate limit.
+    "/api/auth/login",
+    "/api/auth/login/enabled",
 }
 
 # How long a minted authorize URL stays valid. Long enough to click through a
