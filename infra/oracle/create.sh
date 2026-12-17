@@ -29,15 +29,16 @@ curl -fsSL https://raw.githubusercontent.com/withaphelion-afk/Aphelion/main/infr
 I=$(q compute instance list -c "$C" --display-name aphelion --lifecycle-state RUNNING --query 'data[0].id')
 if [ -z "$I" ] || [ "$I" = "null" ]; then
   echo "▶ server (retries if Mumbai is out of ARM capacity)"
-  for try in $(seq 1 60); do
+  for try in $(seq 1 ${TRIES:-180}); do
     for AD in $(oci iam availability-domain list -c "$C" --query 'data[].name' --raw-output | tr -d '[]", '); do
       if I=$(oci compute instance launch -c "$C" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
           --shape-config "{\"ocpus\":$OCPUS,\"memoryInGBs\":$MEM}" --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true \
           --display-name aphelion --ssh-authorized-keys-file ~/aphelion_key.pub --user-data-file ~/cloud-init.sh \
           --boot-volume-size-in-gbs $DISK --wait-for-state RUNNING --query data.id --raw-output 2>/tmp/launch.err); then break 2; fi
-      grep -qi "capacity" /tmp/launch.err || { cat /tmp/launch.err; exit 1; }
+      grep -qiE "capacity|TooManyRequests|\"status\": 429" /tmp/launch.err || { cat /tmp/launch.err; exit 1; }
+      sleep 5
     done
-    echo "  out of capacity, retry $try/60 in 60 s"; sleep 60
+    W=$(( 90 + RANDOM % 60 )); echo "  $(date +%H:%M) no capacity yet (or rate-limited), retry $try/${TRIES:-180} in ${W}s"; sleep $W
   done
   [ -n "$I" ] && [ "${I#ocid1.instance}" != "$I" ] || { echo "Still no ARM capacity. Re-run later, or smaller: OCPUS=2 MEM=12 bash create.sh"; exit 1; }
 fi
