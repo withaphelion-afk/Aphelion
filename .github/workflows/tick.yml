@@ -1,0 +1,19 @@
+# Free scheduler for the Render deploy: every 10 minutes, ask the app to publish whatever is due.
+# The call also keeps the free Render service awake. Secrets: APP_URL (e.g. https://aphelion.onrender.com), TICK_SECRET.
+name: Tick
+on:
+  schedule: [{cron: "*/10 * * * *"}]
+  workflow_dispatch:
+concurrency: {group: tick, cancel-in-progress: false}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: g
+        run: echo "ok=${{ secrets.APP_URL != '' && secrets.TICK_SECRET != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.g.outputs.ok == 'true'
+        env: {URL: "${{ secrets.APP_URL }}", T: "${{ secrets.TICK_SECRET }}"}
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 120 -o /dev/null "$URL/health"   # wake it (cold start ~30 s)
+          printf '{"tick_secret":"%s"}' "$T" | curl -fsS --retry 2 --retry-delay 10 --max-time 120 -X POST "$URL/events" -H 'Content-Type: application/json' --data-binary @-

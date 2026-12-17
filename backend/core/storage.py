@@ -21,6 +21,7 @@ exactly one place to implement rather than a dozen call sites to find.
 from __future__ import annotations
 
 import shutil
+import os
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from pathlib import Path
@@ -148,7 +149,11 @@ class ObjectMediaStore(MediaStore):
         self.bucket = bucket
         self.scratch = Path(scratch)
         self.scratch.mkdir(parents=True, exist_ok=True)
-        self._s3 = boto3.client("s3")
+        from botocore.config import Config
+        # Any S3-compatible store works (AWS S3, Supabase Storage, R2): set AWS_ENDPOINT_URL_S3 and,
+        # for stores that need it (Supabase), S3_ADDRESSING_STYLE=path.
+        style = os.environ.get("S3_ADDRESSING_STYLE", "auto")
+        self._s3 = boto3.client("s3", config=Config(s3={"addressing_style": style}))
 
     def _key(self, user_id: int, filename: str) -> Optional[str]:
         # Same containment check as LocalMediaStore, applied to the object key.
