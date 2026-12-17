@@ -24,10 +24,31 @@ jobs:
           OCI_KEY: ${{ secrets.OCI_KEY }}
           OCI_REGION: ap-mumbai-1
         run: pip install -q oci && python infra/oracle/free_guard.py
-  deploy:
-    needs: guard
+  build:
+    # The image is built here (free) and the server only pulls it, so even the 1 GB AMD micro can run it.
+    # To scale to an ARM (A1) server later: set platforms to linux/amd64,linux/arm64.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/withaphelion-afk/aphelion:latest,ghcr.io/withaphelion-afk/aphelion:${{ github.sha }}
+          build-args: VITE_CLERK_PUBLISHABLE_KEY=${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+  deploy:
+    needs: [guard, build]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: read}
     steps:
       - id: g
         run: echo "ok=${{ secrets.ORACLE_HOST != '' }}" >> "$GITHUB_OUTPUT"
@@ -62,6 +83,7 @@ jobs:
           H=ubuntu@${{ secrets.ORACLE_HOST }}; O="-i key -o StrictHostKeyChecking=accept-new"
           scp $O app.env $H:/opt/aphelion/.env
           ssh $O $H "grep -q '^SITE=' /opt/aphelion/app/infra/oracle/.env 2>/dev/null; cd /opt/aphelion/app/infra/oracle && (grep -v '^VITE_CLERK' .env 2>/dev/null; grep '^VITE_CLERK_PUBLISHABLE_KEY=' /opt/aphelion/.env) > .env.new && mv .env.new .env"
-          ssh $O $H 'cd /opt/aphelion/app && git fetch -q origin main && git reset -q --hard origin/main && cd infra/oracle && docker compose up -d --build && docker image prune -f >/dev/null'
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh $O $H 'docker login ghcr.io -u ${{ github.actor }} --password-stdin >/dev/null'
+          ssh $O $H "cd /opt/aphelion/app && git fetch -q origin main && git reset -q --hard origin/main && cd infra/oracle && APP_IMAGE=ghcr.io/withaphelion-afk/aphelion:${{ github.sha }} docker compose pull app && APP_IMAGE=ghcr.io/withaphelion-afk/aphelion:${{ github.sha }} docker compose up -d --no-build && docker logout ghcr.io >/dev/null; docker image prune -af >/dev/null"
           rm -f key app.env
           sleep 20; curl -fsS https://$(echo ${{ secrets.ORACLE_HOST }} | tr . -).sslip.io/health

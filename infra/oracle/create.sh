@@ -6,6 +6,8 @@
 set -euo pipefail
 OCPUS=${OCPUS:-4}; MEM=${MEM:-24}; DISK=${DISK:-100}; EMAIL="${ALERT_EMAIL:-sakshamgagneja2015@gmail.com}"
 [ $OCPUS -le 4 ] && [ $MEM -le 24 ] && [ $DISK -le 200 ] || { echo "REFUSED: outside Always Free"; exit 1; }
+if [ "${SIZE:-arm}" = micro ]; then SHAPE=VM.Standard.E2.1.Micro; SC=""; DISK=50; NAME=aphelion-micro
+else SHAPE=VM.Standard.A1.Flex; SC="--shape-config {\"ocpus\":$OCPUS,\"memoryInGBs\":$MEM}"; NAME=aphelion; fi
 C="${OCI_TENANCY:-ocid1.tenancy.oc1..aaaaaaaa5cekvfzfy7he54svrxhgiomurdjwnrga4a4xwasr5m6ssw2kwnpq}"
 q(){ oci "$@" --raw-output 2>/dev/null; }
 echo "▶ network"
@@ -23,21 +25,22 @@ if [ -z "$V" ] || [ "$V" = "null" ]; then
 fi
 SUB=$(q network subnet list -c "$C" --vcn-id "$V" --display-name aphelion-subnet --query 'data[0].id')
 echo "▶ image"
-IMG=$(q compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape VM.Standard.A1.Flex --sort-by TIMECREATED --query 'data[0].id')
+IMG=$(q compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape $SHAPE --sort-by TIMECREATED --query 'data[0].id')
 [ -f ~/aphelion_key ] || ssh-keygen -t rsa -b 4096 -m PEM -f ~/aphelion_key -N "" -q || { echo "could not create SSH key"; exit 1; }
 curl -fsSL https://raw.githubusercontent.com/withaphelion-afk/Aphelion/main/infra/oracle/cloud-init.sh -o ~/cloud-init.sh
-I=$(q compute instance list -c "$C" --display-name aphelion --lifecycle-state RUNNING --query 'data[0].id')
+I=$(q compute instance list -c "$C" --display-name $NAME --lifecycle-state RUNNING --query 'data[0].id')
 if [ -z "$I" ] || [ "$I" = "null" ]; then
-  echo "▶ server (retries if Mumbai is out of ARM capacity)"
-  for try in $(seq 1 60); do
+  echo "▶ server ($SHAPE; retries if Mumbai is out of capacity)"
+  for try in $(seq 1 ${TRIES:-180}); do
     for AD in $(oci iam availability-domain list -c "$C" --query 'data[].name' --raw-output | tr -d '[]", '); do
-      if I=$(oci compute instance launch -c "$C" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
-          --shape-config "{\"ocpus\":$OCPUS,\"memoryInGBs\":$MEM}" --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true \
-          --display-name aphelion --ssh-authorized-keys-file ~/aphelion_key.pub --user-data-file ~/cloud-init.sh \
+      if I=$(oci compute instance launch -c "$C" --availability-domain "$AD" --shape $SHAPE \
+          $SC --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true \
+          --display-name $NAME --ssh-authorized-keys-file ~/aphelion_key.pub --user-data-file ~/cloud-init.sh \
           --boot-volume-size-in-gbs $DISK --wait-for-state RUNNING --query data.id --raw-output 2>/tmp/launch.err); then break 2; fi
-      grep -qi "capacity" /tmp/launch.err || { cat /tmp/launch.err; exit 1; }
+      grep -qiE "capacity|TooManyRequests|\"status\": 429" /tmp/launch.err || { cat /tmp/launch.err; exit 1; }
+      sleep 5
     done
-    echo "  out of capacity, retry $try/60 in 60 s"; sleep 60
+    W=$(( 90 + RANDOM % 60 )); echo "  $(date +%H:%M) no capacity yet (or rate-limited), retry $try/${TRIES:-180} in ${W}s"; sleep $W
   done
   [ -n "$I" ] && [ "${I#ocid1.instance}" != "$I" ] || { echo "Still no ARM capacity. Re-run later, or smaller: OCPUS=2 MEM=12 bash create.sh"; exit 1; }
 fi
