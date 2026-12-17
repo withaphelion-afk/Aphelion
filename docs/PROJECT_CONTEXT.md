@@ -1,6 +1,6 @@
 # Aphelion — Project Context (living doc)
 
-_Last updated: 2026-12-17 (cloud worker renders shots in parallel; final 48 samples; laptop GPU worker). Read this first when picking up work._
+_Last updated: 2026-12-17 (Oracle removed; Render free is the only host). Read this first when picking up work._
 
 ## What it is
 One app, two products. You pick which one on a screen shown before sign-in:
@@ -100,29 +100,18 @@ See `docs/VIRAL_RESEARCH.md` for the reference analyses and the research plan.
 - **Rendering speed (decided 2026-12-16):** no 4K; master = crisp 1080x1920. Final = path traced (Cycles) with denoiser, adaptive sampling and persistent data; Eevee ray-traced is the fast option for studio shots (A/B to confirm). A shot can force `"engine": "CYCLES"`. Frames render in resumable chunks (`pipeline/chunks.py`) so one video can split across machines: laptop GPU + free GitHub Actions (`.github/workflows/render.yml`, 20 runners) + free Kaggle GPU (planned). Target: 10 videos/day at $0.
 - **3D Phase 5 (2026-12-16, built, untested end to end):** `prompts/film.md` (Claude writes a ~1 KB shot list from the kit only) → `pipeline/film.py` (validate → voice per shot → voice-led shot timing → Blender per shot, cached by content hash → concat → calm word-timed ASS captions + labels → foley cues + ducked music → MP4 + post meta). Proof spec: `data/films/gum.json`. Sound kit (`studio/audio/`) is built by Phase 4.
 
-## Hosting decision (2026-12-16): Oracle Always Free, no AWS
+## Hosting decision (2026-12-17): Render free only, no AWS, no Oracle
 - AWS access is gone. `infra/aphelion.yaml` (CloudFormation) and the `aphelion` stack + EC2 remain in AWS account 888150388431 until someone with access deletes them (~$8.5/mo for EC2 until then).
-- New target, $0: one Oracle Always Free ARM VM (Mumbai, ≤4 OCPU / 24 GB / 200 GB) runs API + website (one Docker image, same origin) behind Caddy with free HTTPS on `<ip-dashes>.sslip.io` (`infra/oracle/`). APScheduler runs in-process (`SCHEDULER_MODE=thread`).
 - Database: Supabase free Postgres (project `aphelion`, ap-south-1, transaction pooler). Rendering: Kaggle GPU + GitHub Actions + laptop.
-- Cost guard: `infra/oracle/free_guard.py` runs daily and before every deploy; anything outside Always Free is stopped and the run fails (email). Never upgrade the Oracle account to Pay As You Go.
-- Deploy: `.github/workflows/deploy.yml` → SSH to the VM, write `/opt/aphelion/.env` from GitHub secrets, `docker compose up -d --build`.
 - House rule: no AI-tool attribution (no "Claude" trailers/footers) in commits, PRs or docs meant for others.
+- Oracle was dropped on 2026-12-17 (Mumbai never had free capacity): `infra/oracle`, the Oracle deploy job, the cost guard and the OCI_*/ORACLE_* secrets are removed.
 
 ## Secrets (2026-12-16)
 - Source of truth on the laptop: `secrets.local.env` (git-ignored, mode 600), managed by `scripts/secrets.sh` (fill / set / list / push → GitHub Actions secrets).
 - Decisions: start fresh on the new database (no data migration from AWS); no git history rewrite.
 
-## Server size and scale path (2026-12-17)
-- Mumbai's free ARM (A1) servers are usually out of capacity, so we start on the **free AMD micro** (1 OCPU, 1 GB RAM, 50 GB disk): `SIZE=micro bash create.sh` in Oracle Cloud Shell.
-- The app image is built by GitHub Actions and pushed to `ghcr.io/withaphelion-afk/aphelion`; the server only pulls and runs it (no builds on 1 GB). Memory limit is set from the machine's RAM.
-- Scale path, no code changes:
-  1. Get an ARM server when capacity frees (`OCPUS=4 MEM=24 bash create.sh`), add `linux/arm64` to the build platforms, point `ORACLE_HOST` at it.
-  2. Keep the micro as a spare / health-check box (2 micros allowed free).
-  3. Outgrow free: same image runs on any Docker host (e.g. Hetzner ~EUR 4/mo); only `ORACLE_HOST`/`ORACLE_SSH_KEY` change.
-- Rendering never runs on this server (Kaggle GPU, GitHub Actions, laptop).
-
 ## Hosting now: Render free (2026-12-17)
-- Oracle Mumbai had no free capacity (ARM or AMD), so the app goes live on **Render's free plan** (`render.yaml`, Docker, Singapore). Oracle stays as an upgrade path (same Docker image).
+- Oracle Mumbai had no free capacity (ARM or AMD), so the app goes live on **Render's free plan** (`render.yaml`, Docker, Singapore).
 - Scheduler: `SCHEDULER_MODE=external`; GitHub Actions `tick.yml` calls `POST /events` every 10 min (also keeps the service awake). Secrets `APP_URL`, `TICK_SECRET`.
 - Media: Supabase Storage via its S3 API (`MEDIA_BACKEND=object`, bucket `aphelion-media`, `S3_ADDRESSING_STYLE=path`); Render's disk is wiped on restart.
 - Values go to Render with `./scripts/secrets.sh render` (needs `RENDER_API_KEY`, `RENDER_SERVICE_ID` in `secrets.local.env`).

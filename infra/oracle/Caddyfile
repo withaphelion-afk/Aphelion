@@ -1,5 +1,0 @@
-# SITE = <public-ip-with-dashes>.sslip.io (free stable hostname → real Let's Encrypt HTTPS, no domain needed)
-{$SITE} {
-	encode zstd gzip
-	reverse_proxy app:10000
-}

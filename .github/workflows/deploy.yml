@@ -1,17 +1,12 @@
-# Auto-deploy to the Oracle Always Free server on every merge to main, plus a daily free-tier guard.
-# GitHub secrets: ORACLE_HOST (public IP), ORACLE_SSH_KEY (private key for user ubuntu),
-#   OCI_TENANCY OCI_USER OCI_FINGERPRINT OCI_KEY (API key, for the cost guard), and the app settings
-#   (DATABASE_URL SECRET_KEY API_ACCESS_KEY ENCRYPTION_KEY CLERK_SECRET_KEY VITE_CLERK_PUBLISHABLE_KEY ...).
+# Auto-deploy to Render on every merge to main. GitHub secrets: RENDER_API_KEY, RENDER_SERVICE_ID.
 name: Deploy
 on:
   push: {branches: [main]}
   workflow_dispatch:
-  schedule: [{cron: "17 3 * * *"}]   # daily cost guard
 concurrency: {group: deploy, cancel-in-progress: false}
 jobs:
   render:
-    # Render (current host): tell it to build and deploy the new main. Secrets RENDER_API_KEY, RENDER_SERVICE_ID.
-    if: github.event_name != 'schedule'
+    # Render: tell it to build and deploy the new main. Secrets RENDER_API_KEY, RENDER_SERVICE_ID.
     runs-on: ubuntu-latest
     steps:
       - id: g
@@ -25,81 +20,3 @@ jobs:
             st=$(curl -fsS "https://api.render.com/v1/services/$S/deploys?limit=1" -H "Authorization: Bearer $K" | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['deploy']['status'])")
             echo "render: $st"; case $st in live) exit 0;; *failed*|canceled) exit 1;; esac; sleep 20
           done; exit 1
-  guard:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - id: g
-        run: echo "ok=${{ secrets.OCI_KEY != '' }}" >> "$GITHUB_OUTPUT"
-      - if: steps.g.outputs.ok == 'true'
-        name: Free-tier guard (stops anything outside Always Free; fails the run so you get an email)
-        env:
-          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
-          OCI_USER: ${{ secrets.OCI_USER }}
-          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
-          OCI_KEY: ${{ secrets.OCI_KEY }}
-          OCI_REGION: ap-mumbai-1
-        run: pip install -q oci && python infra/oracle/free_guard.py
-  build:
-    # The image is built here (free) and the server only pulls it, so even the 1 GB AMD micro can run it.
-    # To scale to an ARM (A1) server later: set platforms to linux/amd64,linux/arm64.
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    permissions: {contents: read, packages: write}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64
-          push: true
-          tags: ghcr.io/withaphelion-afk/aphelion:latest,ghcr.io/withaphelion-afk/aphelion:${{ github.sha }}
-          build-args: VITE_CLERK_PUBLISHABLE_KEY=${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-  deploy:
-    needs: [guard, build]
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    permissions: {contents: read, packages: read}
-    steps:
-      - id: g
-        run: echo "ok=${{ secrets.ORACLE_HOST != '' }}" >> "$GITHUB_OUTPUT"
-      - if: steps.g.outputs.ok == 'true'
-        name: Write app settings (never printed)
-        env:
-          S_DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          S_SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          S_API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
-          S_ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
-          S_CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          S_VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-          S_CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
-          S_TIMEZONE: ${{ secrets.TIMEZONE }}
-          S_LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
-          S_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          S_NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
-          S_NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
-          S_INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
-          S_INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
-          S_YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          S_YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          S_YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: |
-          umask 077
-          python3 -c "import os;[print(f'{k[2:]}={v}') for k,v in os.environ.items() if k.startswith('S_') and v]" > app.env
-          printf 'INSTAGRAM_USERNAME=unused\nINSTAGRAM_PASSWORD=unused\nYOUTUBE_PRIVACY=private\nFLASK_ENV=production\n' | while IFS= read -r l; do grep -q "^${l%%=*}=" app.env || echo "$l" >> app.env; done
-          printf '%s\n' "${{ secrets.ORACLE_SSH_KEY }}" > key && chmod 600 key
-      - if: steps.g.outputs.ok == 'true'
-        name: Ship + restart
-        run: |
-          H=ubuntu@${{ secrets.ORACLE_HOST }}; O="-i key -o StrictHostKeyChecking=accept-new"
-          scp $O app.env $H:/opt/aphelion/.env
-          ssh $O $H "grep -q '^SITE=' /opt/aphelion/app/infra/oracle/.env 2>/dev/null; cd /opt/aphelion/app/infra/oracle && (grep -v '^VITE_CLERK' .env 2>/dev/null; grep '^VITE_CLERK_PUBLISHABLE_KEY=' /opt/aphelion/.env) > .env.new && mv .env.new .env"
-          echo "${{ secrets.GITHUB_TOKEN }}" | ssh $O $H 'docker login ghcr.io -u ${{ github.actor }} --password-stdin >/dev/null'
-          ssh $O $H "cd /opt/aphelion/app && git fetch -q origin main && git reset -q --hard origin/main && cd infra/oracle && APP_IMAGE=ghcr.io/withaphelion-afk/aphelion:${{ github.sha }} docker compose pull app && APP_IMAGE=ghcr.io/withaphelion-afk/aphelion:${{ github.sha }} docker compose up -d --no-build && docker logout ghcr.io >/dev/null; docker image prune -af >/dev/null"
-          rm -f key app.env
-          sleep 20; curl -fsS https://$(echo ${{ secrets.ORACLE_HOST }} | tr . -).sslip.io/health
