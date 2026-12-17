@@ -32,7 +32,7 @@ case "${1:-fill}" in
   list) for n in $NAMES; do printf '%-28s %s\n' "$n" "$([ -n "$(get $n)" ] && echo set || echo -)"; done ;;
   push) for n in $NAMES; do v=$(get $n); [ -n "$v" ] || continue
           if [[ $n == *_FILE ]]; then gh secret set "${n%_FILE}" -R $REPO < "$v"; else gh secret set "$n" -R $REPO -b "$v"; fi; done ;;
-  owner) read -rp "Owner email: " e; h=$(python3 -m backend.utils.owner_login) || exit 1; put OWNER_EMAIL "$e"; put OWNER_PASSWORD_HASH "$h"; echo "owner saved (password stored only as a hash)" ;;
+  owner) read -rp "Owner email: " e; h=$(python3 -I backend/utils/owner_login.py) || exit 1; put OWNER_EMAIL "$e"; put OWNER_PASSWORD_HASH "$h"; echo "owner saved (password stored only as a hash)" ;;
   render) K=$(get RENDER_API_KEY); SVC=$(get RENDER_SERVICE_ID); [ -n "$K" ] && [ -n "$SVC" ] || { echo "set RENDER_API_KEY and RENDER_SERVICE_ID first"; exit 1; }
         [ -n "$(get CORS_ORIGINS)" ] || [ -z "$(get APP_URL)" ] || put CORS_ORIGINS "$(get APP_URL)"
         [ -n "$(get TICK_SECRET)" ] || put TICK_SECRET "$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
