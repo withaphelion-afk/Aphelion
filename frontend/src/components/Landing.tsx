@@ -27,6 +27,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { SignInButton, useAuth } from '@clerk/clerk-react'
+import OwnerLogin from './OwnerLogin'
 import BoltLogo from './BoltLogo'
 import {
   CLERK_ENABLED,
@@ -316,6 +317,9 @@ export default function Landing() {
           publish through LinkedIn&rsquo;s official API — with a queue that tells you exactly what
           happened, and why.
         </p>
+
+        {/* Owner email + password sign-in (Clerk off). Hidden unless the server enables it. */}
+        <OwnerLogin />
 
         {/* One sign-in trigger, one place it lives: LinkedIn's own OAuth
             grants identity and publish rights together, so there is nothing

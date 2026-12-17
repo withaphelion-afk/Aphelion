@@ -30,6 +30,7 @@ where access is actually controlled.
 
 import base64
 import binascii
+import hmac
 import json
 from datetime import timedelta
 from typing import Optional
@@ -714,6 +715,60 @@ def clerk_verify():
 
     logger.info(f"✅ Signed in via Clerk: {identity['name']} (id={identity['id']}, {identity['role']})")
     return jsonify({"token": session_token, "user": identity}), 200
+
+
+@auth_bp.route("/auth/login", methods=["POST"])
+def owner_login():
+    """Owner sign-in with email + password (used while Clerk is switched off).
+
+    Public by necessity (no session yet). Only OWNER_EMAIL with the password
+    matching OWNER_PASSWORD_HASH gets in; that one account is found or created
+    as an admin. Rate-limited in app.py. Same session token as every other path.
+    """
+    from backend.utils.config import get_settings
+    from backend.utils.owner_login import configured, verify_password
+
+    s = get_settings()
+    if not configured(s):
+        return jsonify({"error": "Owner sign-in is not configured on this server."}), 503
+    body = request.get_json(silent=True) or {}
+    email = str(body.get("email", "")).strip().lower()
+    password = str(body.get("password", ""))
+    owner = s.owner_email.strip().lower()
+    # Always run the hash check so a wrong email and a wrong password take the same time.
+    ok_pw = verify_password(password, s.owner_password_hash)
+    if not (hmac.compare_digest(email, owner) and ok_pw):
+        logger.warning("Owner sign-in rejected")
+        return jsonify({"error": "Wrong email or password."}), 401
+
+    db = get_session()
+    try:
+        user = db.query(User).filter(User.email == owner).order_by(User.id).first()
+        created = user is None
+        if created:
+            user = User(email=owner, full_name="Owner", role=User.ROLE_ADMIN, is_active=True)
+            db.add(user)
+            db.flush()
+        else:
+            user.role, user.is_active = User.ROLE_ADMIN, True
+        audit(db, action="user.signed_up" if created else "user.signed_in", actor=user,
+              target=f"user:{user.id}", detail="role=admin via=owner_login", ip_address=request.remote_addr)
+        db.commit()
+        db.refresh(user)
+        identity = user.to_identity()
+        session_token = make_session_token(user.id)
+    finally:
+        db.close()
+    return jsonify({"token": session_token, "user": identity}), 200
+
+
+@auth_bp.route("/auth/login/enabled", methods=["GET"])
+def owner_login_enabled():
+    """Lets the sign-in page show the email + password form only when it can work."""
+    from backend.utils.config import get_settings
+    from backend.utils.owner_login import configured
+
+    return jsonify({"enabled": configured(get_settings())}), 200
 
 
 @auth_bp.route("/me", methods=["GET"])

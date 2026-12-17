@@ -351,6 +351,7 @@ class TestAppIntegration:
             caption_bp.url_prefix,
             composer_bp.url_prefix,
             "/api/upload",  # on the catch-all api_bp
+            "/api/auth/login",  # owner sign-in, on auth_bp
         }
         for _, prefix, _, _ in RATE_LIMIT_RULES:
             assert prefix in prefixes, f"{prefix} matches no blueprint"

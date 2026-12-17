@@ -301,3 +301,25 @@ export async function getLinkedInStatus(userId: number): Promise<LinkedInStatus>
   if (!res.ok) throw await toError(res)
   return res.json()
 }
+
+/** Owner email + password sign-in (used while Clerk is off). */
+export async function getOwnerLoginEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/login/enabled`)
+    if (!res.ok) return false
+    return Boolean(((await res.json()) as { enabled?: boolean }).enabled)
+  } catch {
+    return false
+  }
+}
+
+export async function signInAsOwner(email: string, password: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!res.ok) throw await toError(res)
+  const body = (await res.json()) as { token: string }
+  localStorage.setItem(SESSION_KEY, body.token)
+}
