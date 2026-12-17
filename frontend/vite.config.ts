@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => {
   // Ensure VITE_API_URL is set for production builds. Checked against the
   // loaded .env file too, not just the shell - otherwise a value set only in
   // .env.production is silently overwritten by the Render fallback here.
-  if (mode === 'production' && !process.env.VITE_API_URL && !env.VITE_API_URL) {
+  // SAME_ORIGIN=1 (the Docker image) means the SPA and API share one origin: leave VITE_API_URL empty.
+  if (mode === 'production' && !process.env.SAME_ORIGIN && !process.env.VITE_API_URL && !env.VITE_API_URL) {
     process.env.VITE_API_URL = DEFAULT_API_URL
   }
 
