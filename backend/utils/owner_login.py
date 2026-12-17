@@ -2,7 +2,7 @@
 
 The password is never stored: OWNER_PASSWORD_HASH holds
 `pbkdf2_sha256$<iterations>$<salt hex>$<hash hex>` (make it with
-`python3 -m backend.utils.owner_login`, or scripts/secrets.sh owner).
+`python3 backend/utils/owner_login.py`, or scripts/secrets.sh owner).
 Only OWNER_EMAIL can sign in; nobody can sign up.
 """
 import getpass, hashlib, hmac, secrets, sys
