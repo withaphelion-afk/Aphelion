@@ -12,13 +12,17 @@ ENGINE = os.environ.get("STUDIO_ENGINE", "2d")
 QUALITY = os.environ.get("STUDIO_QUALITY", "preview")
 
 
+def make_3d_fields(out, fallback_title: str) -> dict:
+    meta = json.loads((out.parent / "meta.json").read_text())
+    tags = " ".join(meta.get("hashtags") or [])
+    return {"title": meta.get("title") or fallback_title, "caption": f"{meta.get('description') or ''}\n\n{tags}".strip(),
+            "spec": (out.parent / "spec.json").read_text()}
+
+
 def make_3d(brief: str, feedback: str):
     from . import film
     out = film.produce(film.write(brief, feedback), quality=QUALITY)
-    meta = json.loads((out.parent / "meta.json").read_text())
-    tags = " ".join(meta.get("hashtags") or [])
-    return out, {"title": meta.get("title") or brief, "caption": f"{meta.get('description') or ''}\n\n{tags}".strip(),
-                 "spec": (out.parent / "spec.json").read_text()}
+    return out, make_3d_fields(out, brief)
 
 
 def run_one() -> bool:
